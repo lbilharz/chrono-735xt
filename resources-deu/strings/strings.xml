@@ -1,0 +1,19 @@
+<strings>
+    <string id="AppName">Chrono</string>
+    <string id="ModeStopwatch">STOPPUHR</string>
+    <string id="ModeCountdown">COUNTDOWN</string>
+    <string id="LabelLap">RUNDE</string>
+    <string id="LabelEndless">ENDLOS</string>
+    <string id="LabelDone">ZEIT UM</string>
+    <string id="LabelNoLaps">KEINE RUNDEN</string>
+    <string id="TitleLaps">RUNDEN</string>
+    <string id="MenuTitle">EINSTELLUNGEN</string>
+    <string id="MenuDuration">Dauer</string>
+    <string id="MenuRounds">Runden</string>
+    <string id="HintField">START = Feld</string>
+    <string id="HintIdleSw">HOCH = Countdown</string>
+    <string id="HintIdleCd">RUNTER = Einstellungen</string>
+    <string id="HintRunning">ZURUECK = Runde</string>
+    <string id="HintCounting">START = Pause</string>
+    <string id="HintPaused">ZURUECK = Reset</string>
+</strings>

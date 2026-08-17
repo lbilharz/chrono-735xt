@@ -1,0 +1,19 @@
+<strings>
+    <string id="AppName">Chrono</string>
+    <string id="ModeStopwatch">STOPWATCH</string>
+    <string id="ModeCountdown">COUNTDOWN</string>
+    <string id="LabelLap">LAP</string>
+    <string id="LabelEndless">LOOP</string>
+    <string id="LabelDone">TIME UP</string>
+    <string id="LabelNoLaps">NO LAPS YET</string>
+    <string id="TitleLaps">LAPS</string>
+    <string id="MenuTitle">SETTINGS</string>
+    <string id="MenuDuration">Duration</string>
+    <string id="MenuRounds">Rounds</string>
+    <string id="HintField">START = field</string>
+    <string id="HintIdleSw">UP = countdown</string>
+    <string id="HintIdleCd">DOWN = settings</string>
+    <string id="HintRunning">BACK = lap</string>
+    <string id="HintCounting">START = pause</string>
+    <string id="HintPaused">BACK = reset</string>
+</strings>
