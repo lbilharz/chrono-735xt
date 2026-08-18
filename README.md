@@ -148,7 +148,7 @@ source/
   MainView.mc           Hauptanzeige + 100-ms-Ticker
   MainDelegate.mc       Tastenbelegung der Hauptanzeige
   SettingsView.mc       Dauer und Durchgänge auf einem Schirm
-  AdjustView.mc         Basis: Halten mit Beschleunigung, plus Delegate
+  AdjustView.mc         Basis: Tastenwiederholung beim Halten, plus Delegate
   LapsView.mc           Rundenliste der Stoppuhr
   TimeFormat.mc         gemeinsame Zeitformatierung und Schriftwahl
 resources/              Standard (englisch) + Launcher-Icon
