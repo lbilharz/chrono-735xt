@@ -1,7 +1,7 @@
 <strings>
     <string id="AppName">Chrono</string>
-    <string id="ModeStopwatch">STOPPUHR</string>
-    <string id="ModeCountdown">COUNTDOWN</string>
+    <string id="ModeStopwatch">CHRONO</string>
+    <string id="ModeCountdown">TIMER</string>
     <string id="LabelLap">RUNDE</string>
     <string id="LabelEndless">ENDLOS</string>
     <string id="LabelDone">ZEIT UM</string>

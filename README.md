@@ -69,6 +69,10 @@ offline im SDK unter `.../Sdks/<version>/doc/index.html`.
 HOCH wechselt die Seite, RUNTER öffnet was zur Seite gehört — dieselbe Logik
 wie zwischen den Aktivitäten der Uhr.
 
+Die beiden Seiten heißen oben im Titel **CHRONO** und **TIMER**. In den
+Hinweiszeilen stehen dagegen weiter „Stoppuhr" und „Countdown", weil dort die
+Funktion gemeint ist und nicht der Name der Seite.
+
 | Taste | Stoppuhr | Countdown |
 |---|---|---|
 | START (`enter`) | Start / Pause / Weiter | Start / Pause / Weiter |
