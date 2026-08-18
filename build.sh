@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
-# Baut die App fuer die Forerunner 735XT.
-#   ./build.sh              -> Debug-Build nach bin/chrono.prg
-#   ./build.sh --release    -> Release-Build (optimiert, ohne Debug-Infos)
+# Build for the Forerunner 735XT. --release drops debug info and optimizes.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -13,7 +11,7 @@ EXTRA=()
 
 if [[ "${1:-}" == "--release" ]]; then
     EXTRA+=(-r)
-    echo "Release-Build"
+    echo "release build"
 fi
 
 mkdir -p bin
@@ -25,7 +23,6 @@ mkdir -p bin
     -w \
     "${EXTRA[@]}"
 
-# Hinweis: die Dateigroesse ist nicht das Speicherlimit. Entscheidend ist der
-# Peak-Verbrauch zur Laufzeit (131072 Bytes fuer watch-app auf der fr735xt),
-# sichtbar im Simulator unter File > View Memory.
-echo "-> $OUT ($(wc -c < "$OUT" | tr -d ' ') Bytes)"
+# File size is not the memory limit. What counts is peak runtime use
+# (131072 bytes here), shown in the simulator under File > View Memory.
+echo "-> $OUT ($(wc -c < "$OUT" | tr -d ' ') bytes)"

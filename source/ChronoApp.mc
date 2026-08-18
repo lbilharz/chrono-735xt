@@ -1,4 +1,5 @@
 using Toybox.Application;
+using Toybox.Sensor;
 
 class ChronoApp extends Application.AppBase {
 
@@ -7,6 +8,8 @@ class ChronoApp extends Application.AppBase {
     }
 
     function onStart(state) {
+        // Wrist HR is off outside an activity; ask for it explicitly.
+        Sensor.setEnabledSensors([Sensor.SENSOR_HEARTRATE]);
     }
 
     function onStop(state) {

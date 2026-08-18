@@ -4,8 +4,7 @@ using Toybox.Lang;
 
 const LAP_ROWS = 3;
 
-// Rundenliste der Stoppuhr, neueste zuerst. Nur aus dem Stoppuhr-Modus
-// erreichbar - im Countdown gibt es keine Runden.
+// Lap list, newest first. Reachable from the stopwatch only.
 class LapsView extends WatchUi.View {
 
     hidden var mModel;
@@ -50,7 +49,7 @@ class LapsView extends WatchUi.View {
             return;
         }
 
-        // Zeile 0 = juengste Runde. Der Rand ist rund, deshalb nicht ganz aussen.
+        // Row 0 is the newest lap. Rounded edge, so keep off the border.
         var top = h * 36 / 100;
         var rowHeight = h * 24 / 100;
         for (var row = 0; row < LAP_ROWS; row++) {

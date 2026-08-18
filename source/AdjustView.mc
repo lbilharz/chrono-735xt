@@ -1,18 +1,13 @@
 using Toybox.WatchUi;
 using Toybox.Timer;
 
-const HOLD_REPEAT_MS = 200;    // Wiederholrate beim Halten
+const HOLD_REPEAT_MS = 200;    // repeat rate while held
 
-// Basis fuer Ansichten, in denen HOCH/RUNTER einen Wert verstellen.
+// Base for views where UP/DOWN change a value.
 //
-// Ein Druck ist immer genau ein Schritt - egal ob getippt, gehalten oder von
-// der Uhr wiederholt. Wie gross ein Schritt ist, entscheidet das Feld, nicht
-// die Haltedauer. Alles andere war nicht verlaesslich: Key-Events kommen auf
-// der fr735xt nicht an (nur im Simulator), und aus der Ereignisrate laesst
-// sich Halten nicht sauber von schnellem Tippen unterscheiden.
-//
-// Wo Key-Events ankommen, wiederholt der Timer die Schritte beim Halten -
-// gleiche Schrittweite, nur schneller hintereinander.
+// One press is always exactly one step. Step size comes from the field, never
+// from how long a button is held: the fr735xt delivers no key events (only the
+// simulator does), and event rate cannot tell holding from fast tapping.
 class AdjustView extends WatchUi.View {
 
     hidden var mHoldTimer;
@@ -31,9 +26,9 @@ class AdjustView extends WatchUi.View {
         mHoldDir = 0;
     }
 
-    // ---- Von den Unterklassen zu ueberschreiben -------------------------
+    // ---- Overridden by subclasses ---------------------------------------
 
-    // Betrag eines Schritts im gerade fokussierten Feld.
+    // Step size of the focused field.
     function stepSize() {
         return 1;
     }
@@ -48,9 +43,9 @@ class AdjustView extends WatchUi.View {
         WatchUi.popView(WatchUi.SLIDE_DOWN);
     }
 
-    // ---- Eingaben ------------------------------------------------------
+    // ---- Input ----------------------------------------------------------
 
-    // true = Ereignis verbraucht, also kein Menue und keine Page-Behaviors.
+    // true = consumed, so no menu and no page behaviors follow.
     function onKeyDown(direction) {
         mKeyEventsSeen = true;
         mHoldDir = direction;
@@ -75,8 +70,7 @@ class AdjustView extends WatchUi.View {
         step(mHoldDir);
     }
 
-    // Page-Behavior: auf der Uhr der einzige Weg, hier ankommen die einzelnen
-    // Druecke und die Auto-Wiederholung beim Halten.
+    // Page behavior: the only path on the watch, including auto-repeat.
     function onStep(direction) {
         if (mKeyEventsSeen) {
             return;
@@ -90,7 +84,7 @@ class AdjustView extends WatchUi.View {
     }
 }
 
-// Tastenbelegung der Einstellansichten.
+// Button mapping for the settings views.
 class AdjustDelegate extends WatchUi.BehaviorDelegate {
 
     hidden var mView;
@@ -134,7 +128,7 @@ class AdjustDelegate extends WatchUi.BehaviorDelegate {
         return true;
     }
 
-    // Hier gibt es kein Menue - langes Halten von HOCH darf nichts ausloesen.
+    // No menu here, so a long UP press must do nothing.
     function onMenu() {
         return true;
     }

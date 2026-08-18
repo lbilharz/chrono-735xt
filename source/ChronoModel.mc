@@ -12,22 +12,21 @@ const DEFAULT_COUNTDOWN_MS = 180000;   // 3:00
 const MIN_COUNTDOWN_MS = 5000;         // 0:05
 const MAX_COUNTDOWN_MS = 3600000;      // 60:00
 
-const MAX_LAPS = 30;                   // 128 KB Speicherlimit: Laps begrenzen
+const MAX_LAPS = 30;                   // bounded: 128 KB runtime limit
 const ROUNDS_ENDLESS = 0;
 const MAX_ROUNDS = 50;
 
 const STORAGE_KEY_DURATION = "countdownMs";
 const STORAGE_KEY_ROUNDS = "countdownRounds";
 
-// Zeitmessung laeuft ueber System.getTimer() (Millisekunden seit Geraetestart).
-// Es wird nie ueber Ticks aufsummiert, damit die Anzeige nicht driftet.
+// Timing reads System.getTimer(); ticks are never summed, so it cannot drift.
 class ChronoModel {
 
     var mode;
     var running;
     var durationMs;
-    var rounds;         // 0 = endlos, sonst Anzahl der Durchgaenge
-    var roundIndex;     // laufender Durchgang, 1-basiert
+    var rounds;         // 0 = endless
+    var roundIndex;     // current round, 1-based
     var finished;
     var laps as Lang.Array<Lang.Number>;
 
@@ -46,9 +45,9 @@ class ChronoModel {
         rounds = loadRounds();
     }
 
-    // ---- Zustand -------------------------------------------------------
+    // ---- State ----------------------------------------------------------
 
-    // Verstrichene Zeit seit Start, Pausen herausgerechnet.
+    // Elapsed time, pauses excluded.
     function elapsedMs() {
         if (running) {
             return mAccumulated + (System.getTimer() - mStartedAt);
@@ -56,7 +55,7 @@ class ChronoModel {
         return mAccumulated;
     }
 
-    // Anzuzeigende Zeit: hochzaehlend bzw. Restzeit.
+    // Counting up, or time left.
     function displayMs() {
         if (mode == MODE_COUNTDOWN) {
             var rest = durationMs - elapsedMs();
@@ -109,7 +108,7 @@ class ChronoModel {
         return setMode(mode == MODE_STOPWATCH ? MODE_COUNTDOWN : MODE_STOPWATCH);
     }
 
-    // ---- Laps ----------------------------------------------------------
+    // ---- Laps -----------------------------------------------------------
 
     function addLap() {
         if (mode != MODE_STOPWATCH || !running) {
@@ -121,7 +120,7 @@ class ChronoModel {
         laps.add(elapsedMs());
     }
 
-    // Dauer eines einzelnen Laps (Differenz zum vorherigen).
+    // Length of one lap, not the split.
     function lapDurationAt(index) {
         if (index < 0 || index >= laps.size()) {
             return null;
@@ -136,10 +135,9 @@ class ChronoModel {
         return lapDurationAt(laps.size() - 1);
     }
 
-    // ---- Einstellwerte -------------------------------------------------
+    // ---- Settings -------------------------------------------------------
 
-    // Reine Rechnung ohne Seiteneffekt - die Einstellansicht arbeitet auf einer
-    // Arbeitskopie und uebernimmt erst beim Schliessen.
+    // Pure: the settings view edits a copy and commits on close.
     function nextRounds(value, delta) {
         var next = value + delta;
         if (next < ROUNDS_ENDLESS) {
@@ -151,7 +149,7 @@ class ChronoModel {
         return next;
     }
 
-    // Ein Flash-Write pro Bestaetigung - nicht pro Tastendruck.
+    // One flash write per commit, never per keypress.
     function setDuration(value) {
         if (value < MIN_COUNTDOWN_MS) {
             value = MIN_COUNTDOWN_MS;
@@ -174,9 +172,9 @@ class ChronoModel {
         saveRounds();
     }
 
-    // ---- Ablauf --------------------------------------------------------
+    // ---- Run ------------------------------------------------------------
 
-    // Pro Tick aufrufen: true, wenn der Countdown endgueltig durch ist.
+    // Call per tick. true = countdown finished for good.
     function poll() {
         if (mode != MODE_COUNTDOWN || !running || finished) {
             return false;
@@ -187,7 +185,7 @@ class ChronoModel {
         }
 
         if (rounds == ROUNDS_ENDLESS || roundIndex < rounds) {
-            // Ueberhang mitnehmen, damit sich die Runden nicht aufaddieren.
+            // Carry the overshoot so rounds do not accumulate drift.
             var overshoot = elapsed - durationMs;
             roundIndex++;
             mAccumulated = 0;
@@ -203,8 +201,7 @@ class ChronoModel {
         return true;
     }
 
-    // Toene gibt es auf der 735XT nicht (kein TONE_*-Symbol in der Geraete-API),
-    // der Alarm laeuft ausschliesslich ueber Vibration.
+    // No TONE_* symbols in this device's API, so vibration only.
     hidden function vibrate(isFinal) {
         if (!(Toybox has :Attention) || !(Attention has :vibrate)) {
             return;
@@ -226,7 +223,7 @@ class ChronoModel {
         }
     }
 
-    // ---- Persistenz ----------------------------------------------------
+    // ---- Storage --------------------------------------------------------
 
     hidden function loadDuration() {
         var stored = readValue(STORAGE_KEY_DURATION);

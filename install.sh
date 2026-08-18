@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Sideload: Release-Build auf die per USB angeschlossene Uhr kopieren.
-# Die 735XT muss dafuer als Laufwerk unter /Volumes auftauchen.
+# Sideload a release build. Needs the watch mounted under /Volumes,
+# which requires a clip cable with data lines.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -18,11 +18,10 @@ for vol in /Volumes/*; do
 done
 
 if [[ -z "$TARGET" ]]; then
-    echo "Keine Garmin-Uhr unter /Volumes gefunden (gesucht: */GARMIN/APPS)." >&2
-    echo "Uhr per USB anschliessen und warten, bis sie als Laufwerk erscheint." >&2
+    echo "no watch found under /Volumes (looked for */GARMIN/APPS)" >&2
     exit 1
 fi
 
 cp "$PRG" "$TARGET/"
 echo "-> $TARGET/$(basename "$PRG")"
-echo "Uhr auswerfen, USB abziehen, App unter Aktivitaeten/Apps starten."
+echo "eject, unplug, then start it from Activities/Apps"

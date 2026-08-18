@@ -8,16 +8,15 @@ const FIELD_ROUNDS = 2;
 const FIELD_COUNT = 3;
 
 const STEP_MINUTES = 1;
-const STEP_SECONDS = 5;    // 5er-Raster: 6:20 in vier Druecken statt zwanzig
+const STEP_SECONDS = 5;    // 6:20 in four presses, not twenty
 const STEP_ROUNDS = 1;
 
 const MAX_MINUTES = 60;
 const MAX_SECONDS = 55;
 
-// Dauer und Durchgaenge auf einem Schirm. Die Dauer ist in Minuten und
-// Sekunden getrennt - damit ist jeder Wert in wenigen Druecken erreichbar,
-// ohne dass die Schrittweite von der Haltedauer abhaengt.
-// Gespeichert wird beim Schliessen, also ein Flash-Write statt einer pro Druck.
+// Duration and rounds on one screen. Minutes and seconds are separate fields,
+// which keeps every value a few presses away without timing tricks.
+// Saved on close: one flash write instead of one per keypress.
 class SettingsView extends AdjustView {
 
     hidden var mModel;
@@ -45,7 +44,7 @@ class SettingsView extends AdjustView {
         mTxtHint = WatchUi.loadResource(Rez.Strings.HintField);
     }
 
-    // ---- Eingaben ------------------------------------------------------
+    // ---- Input ----------------------------------------------------------
 
     function stepSize() {
         if (mField == FIELD_MINUTES) {
@@ -72,7 +71,7 @@ class SettingsView extends AdjustView {
         WatchUi.requestUpdate();
     }
 
-    // Neue Werte heissen neuer Durchlauf - ein laufender Stand wird verworfen.
+    // New values mean a fresh run, so any current state is dropped.
     function onBackPressed() {
         mModel.reset();
         mModel.setDuration(mMinutes * 60000 + mSeconds * 1000);
@@ -90,7 +89,7 @@ class SettingsView extends AdjustView {
         return value;
     }
 
-    // ---- Darstellung ---------------------------------------------------
+    // ---- Drawing --------------------------------------------------------
 
     function onUpdate(dc) {
         var w = dc.getWidth();
@@ -111,8 +110,7 @@ class SettingsView extends AdjustView {
             Graphics.TEXT_JUSTIFY_CENTER);
     }
 
-    // Die Dauer bleibt als ganze Zeit stehen, markiert wird nur der Teil, der
-    // gerade am Zug ist - lesbarer als zwei getrennte Zahlenfelder.
+    // One time, with only the active part underlined.
     hidden function drawDuration(dc, w, centerY) {
         var minutes = mMinutes.format("%d");
         var seconds = mSeconds.format("%02d");

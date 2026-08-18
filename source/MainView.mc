@@ -4,29 +4,28 @@ using Toybox.Lang;
 using Toybox.Timer;
 using Toybox.System;
 using Toybox.Activity;
+using Toybox.Sensor;
 
 const TICK_MS = 100;
 
-// Vertikale Aufteilung auf 180 px, gemessen im Simulator:
-// Kopf 19, Zeit 59 (FONT_NUMBER_HOT), Unterzeile bis 47, zwei Hinweiszeilen
-// a 19 - unten bleiben rund 7 px Luft.
-const Y_HEADER = 12;   // Mitte der Kopfzeile
+// Vertical layout for 180 px, from font heights measured in the simulator:
+// header 19, time 59, subline up to 47, two hint lines of 19.
+const Y_HEADER = 12;   // line center
 const Y_TIME = 54;
 const Y_SUB = 110;
 
-// Rand fuer die Statuszeile. Oben ist das Display gerundet, deshalb nicht
-// weiter aussen als hier.
+// Status row inset. The display is rounded up here, so stay off the edge.
 const STATUS_LEFT = 22;
-const STATUS_RIGHT = 193;
-const BATTERY_W = 17;
-const BATTERY_H = 10;
+const STATUS_RIGHT = 191;
+const BATTERY_W = 22;
+const BATTERY_H = 12;
+const HEART_W = 13;
 const BATTERY_LOW = 20;
-const Y_HINT1 = 143;   // Mitte der Zeile, nicht Oberkante
+const Y_HINT1 = 143;   // line center, not top
 const Y_HINT2 = 163;
 
-// Symbole werden gezeichnet, nicht gesetzt: die API hat keine Icon-Schrift,
-// und Zeichen wie "^" und "v" aus der Textschrift sitzen unterschiedlich hoch
-// und wirken unterschiedlich gross.
+// Icons are drawn, not typed: the API has no icon font, and "^" and "v" from
+// the text font sit at different heights.
 const ICON_W = 11;
 const ICON_H = 9;
 const ICON_GAP = 6;
@@ -46,8 +45,7 @@ class MainView extends WatchUi.View {
     hidden var mTimer;
     hidden var mTicking;
 
-    // Strings einmal laden statt bei jedem onUpdate - loadResource geht sonst
-    // mehrfach pro Frame gegen den Ressourcenspeicher.
+    // Loaded once: loadResource would otherwise run several times per frame.
     hidden var mTxtStopwatch;
     hidden var mTxtCountdown;
     hidden var mTxtLap;
@@ -92,7 +90,7 @@ class MainView extends WatchUi.View {
         stopTicker();
     }
 
-    // ---- Eingaben (vom Delegate) --------------------------------------
+    // ---- Input (from the delegate) ---------------------------------------
 
     function onStartStop() {
         mModel.startStop();
@@ -100,7 +98,7 @@ class MainView extends WatchUi.View {
         WatchUi.requestUpdate();
     }
 
-    // HOCH: Seitenwechsel zwischen den beiden Modi, wie zwischen Aktivitaeten.
+    // UP: page between the two modes, like paging between activities.
     function onSwitchMode() {
         if (mModel.switchMode()) {
             syncTicker();
@@ -108,8 +106,7 @@ class MainView extends WatchUi.View {
         }
     }
 
-    // RUNTER: was zum Modus passt - Runden bei der Stoppuhr, sonst die
-    // Countdown-Einstellungen.
+    // DOWN: whatever fits the mode - laps here, settings there.
     function onOpenDetail() {
         if (mModel.mode == MODE_STOPWATCH) {
             var view = new LapsView(mModel);
@@ -117,13 +114,13 @@ class MainView extends WatchUi.View {
             return;
         }
         if (mModel.running) {
-            return;   // waehrend des Laufs nichts verstellen
+            return;   // no edits while running
         }
         var view = new SettingsView(mModel);
         WatchUi.pushView(view, new AdjustDelegate(view), WatchUi.SLIDE_UP);
     }
 
-    // ZURUECK: laufend -> Runde, gestoppt -> Reset, im Ruhezustand -> beenden.
+    // BACK: running -> lap, stopped -> reset, idle -> exit.
     function onBackPressed() {
         if (mModel.running) {
             if (mModel.mode == MODE_STOPWATCH) {
@@ -141,7 +138,7 @@ class MainView extends WatchUi.View {
         return false;
     }
 
-    // ---- Ticker --------------------------------------------------------
+    // ---- Ticker ---------------------------------------------------------
 
     hidden function syncTicker() {
         if (mModel.running) {
@@ -172,7 +169,7 @@ class MainView extends WatchUi.View {
         WatchUi.requestUpdate();
     }
 
-    // ---- Darstellung ---------------------------------------------------
+    // ---- Drawing --------------------------------------------------------
 
     function onUpdate(dc) {
         var w = dc.getWidth();
@@ -181,14 +178,13 @@ class MainView extends WatchUi.View {
         dc.clear();
 
         drawStatus(dc, w);
-        // Die Hinweise richten sich an der Zeit aus, damit sie beim Wechsel
-        // des Textes nicht hin und her springen.
+        // Hints align to the time so they stay put when the text changes.
         var left = drawTime(dc, w);
         drawSubline(dc, w);
         drawHints(dc, w, left);
     }
 
-    // Kopfzeile: Herzfrequenz links, Modus mittig, Akku rechts.
+    // Header: heart rate left, mode centered, battery right.
     hidden function drawStatus(dc, w) {
         var text = (mModel.mode == MODE_STOPWATCH) ? mTxtStopwatch : mTxtCountdown;
         dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
@@ -199,44 +195,51 @@ class MainView extends WatchUi.View {
         drawBattery(dc, STATUS_RIGHT, Y_HEADER);
     }
 
-    // Ausserhalb einer Aktivitaet liefert die Uhr nur dann einen Wert, wenn der
-    // Sensor gerade misst - sonst bleibt die Ecke leer.
+    // Empty corner while the sensor has no reading.
     hidden function drawHeartRate(dc, left, centerY) {
-        var info = Activity.getActivityInfo();
-        var rate = (info != null) ? info.currentHeartRate : null;
+        var rate = heartRate();
         if (rate == null) {
             return;
         }
 
         dc.setColor(Graphics.COLOR_RED, Graphics.COLOR_TRANSPARENT);
-        dc.fillCircle(left + 3, centerY - 2, 3);
-        dc.fillCircle(left + 8, centerY - 2, 3);
+        dc.fillCircle(left + 4, centerY - 2, 4);
+        dc.fillCircle(left + 9, centerY - 2, 4);
         dc.fillPolygon([
-            [left, centerY - 1], [left + 5, centerY + 5], [left + 11, centerY - 1]
+            [left, centerY], [left + 6, centerY + 6], [left + HEART_W, centerY]
         ]);
 
         dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(left + 15, centerY, Graphics.FONT_XTINY, rate.format("%d"),
+        dc.drawText(left + HEART_W + 4, centerY, Graphics.FONT_XTINY, rate.format("%d"),
             Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+    }
+
+    hidden function heartRate() {
+        var sensor = Sensor.getInfo();
+        if (sensor != null && sensor.heartRate != null) {
+            return sensor.heartRate;
+        }
+        var activity = Activity.getActivityInfo();
+        return (activity != null) ? activity.currentHeartRate : null;
     }
 
     hidden function drawBattery(dc, right, centerY) {
         var percent = System.getSystemStats().battery;
-        var left = right - BATTERY_W - 2;
+        var left = right - BATTERY_W - 3;
         var top = centerY - BATTERY_H / 2;
 
         dc.setColor(percent <= BATTERY_LOW ? Graphics.COLOR_RED : Graphics.COLOR_LT_GRAY,
             Graphics.COLOR_TRANSPARENT);
         dc.drawRectangle(left, top, BATTERY_W, BATTERY_H);
-        dc.fillRectangle(left + BATTERY_W, centerY - 2, 2, 4);
+        dc.fillRectangle(left + BATTERY_W, centerY - 3, 3, 6);
 
-        var fill = ((BATTERY_W - 4) * percent / 100).toNumber();
+        var fill = ((BATTERY_W - 6) * percent / 100).toNumber();
         if (fill > 0) {
-            dc.fillRectangle(left + 2, top + 2, fill, BATTERY_H - 4);
+            dc.fillRectangle(left + 3, top + 3, fill, BATTERY_H - 6);
         }
     }
 
-    // Liefert die linke Kante der Zeit als Bezug fuer die Hinweiszeilen.
+    // Returns the left edge of the time, which the hint lines align to.
     hidden function drawTime(dc, w) {
         var text = TimeFormat.ms(mModel.displayMs());
         var font = TimeFormat.fittingFont(dc, text, w);
@@ -253,7 +256,7 @@ class MainView extends WatchUi.View {
         if (mModel.running || mModel.isIdle()) {
             return Graphics.COLOR_WHITE;
         }
-        return Graphics.COLOR_YELLOW;   // pausiert
+        return Graphics.COLOR_YELLOW;   // paused
     }
 
     hidden function drawSubline(dc, w) {
@@ -268,7 +271,7 @@ class MainView extends WatchUi.View {
                 Graphics.FONT_LARGE, Graphics.FONT_MEDIUM, Graphics.FONT_SMALL
             ];
         } else if (mModel.mode == MODE_COUNTDOWN) {
-            // Der Durchgangszaehler ist kurz - hier passt die Zahlenschrift.
+            // Short enough for the number font.
             text = roundsText();
             color = Graphics.COLOR_WHITE;
             candidates = [
@@ -294,8 +297,7 @@ class MainView extends WatchUi.View {
             text, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
     }
 
-    // "2/5" spricht fuer sich - ein Wort davor kostet nur Platz.
-    // Bei einem einzelnen Durchgang bleibt die Zeile leer.
+    // "2/5" speaks for itself. Empty for a single round.
     hidden function roundsText() {
         if (mModel.rounds == ROUNDS_ENDLESS) {
             return mModel.roundIndex.format("%d");
@@ -306,9 +308,8 @@ class MainView extends WatchUi.View {
         return null;
     }
 
-    // Zwei Zeilen wie in den System-Ansichten der Uhr: Symbol fuer die Taste,
-    // dahinter das Wort. Im Ruhezustand steht dort, wohin HOCH und RUNTER
-    // fuehren, sonst was START und ZURUECK gerade tun.
+    // Two lines like the system views: button icon, then the word. Idle shows
+    // where UP and DOWN lead, otherwise what START and BACK currently do.
     hidden function drawHints(dc, w, left) {
         var text1;
         var text2 = null;
@@ -341,7 +342,7 @@ class MainView extends WatchUi.View {
 
         dc.setColor(Graphics.COLOR_DK_GRAY, Graphics.COLOR_TRANSPARENT);
 
-        // Rechts nicht ueber den Rand laufen lassen, falls ein Wort lang ist.
+        // Keep a long word off the right edge.
         var width = lineWidth(dc, text1);
         if (text2 != null) {
             var second = lineWidth(dc, text2);
@@ -369,7 +370,7 @@ class MainView extends WatchUi.View {
             Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
     }
 
-    // Alle Symbole sitzen in derselben Box, damit die Zeilen gleich aussehen.
+    // One box for every icon, so the lines line up.
     hidden function drawIcon(dc, left, centerY, icon) {
         var half = ICON_H / 2;
         var right = left + ICON_W;
@@ -391,8 +392,7 @@ class MainView extends WatchUi.View {
             dc.fillRectangle(left + 1, centerY - half, 3, ICON_H);
             dc.fillRectangle(left + 7, centerY - half, 3, ICON_H);
         } else if (icon == ICON_BACK) {
-            // Pfeil nach links: Spitze plus Schaft, bei 11 px lesbarer als der
-            // gebogene Haken der Tastenbeschriftung.
+            // Left arrow: the button's curved hook is mush at 11 px.
             dc.fillPolygon([
                 [left, centerY], [left + 5, centerY - half], [left + 5, centerY + half]
             ]);

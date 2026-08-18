@@ -1,10 +1,10 @@
 using Toybox.Lang;
 using Toybox.Graphics;
 
-// Gemeinsame Zeitdarstellung fuer Haupt- und Einstellungsansicht.
+// Time formatting and font choice, shared across views.
 module TimeFormat {
 
-    // mm:ss.z bzw. h:mm:ss ab einer Stunde
+    // mm:ss.t, or h:mm:ss past an hour
     function ms(value) {
         if (value < 0) {
             value = 0;
@@ -24,7 +24,7 @@ module TimeFormat {
         ]);
     }
 
-    // mm:ss ohne Zehntel - fuer die Dauer, die immer auf Sekunden endet.
+    // mm:ss, for durations that always land on whole seconds
     function seconds(value) {
         if (value < 0) {
             value = 0;
@@ -35,8 +35,7 @@ module TimeFormat {
         ]);
     }
 
-    // Groesste Schrift aus der Liste, die noch in maxWidth passt. Die Liste
-    // laeuft von gross nach klein, das letzte Element ist die Notloesung.
+    // Largest font from the list that fits; last entry is the fallback.
     function fitFont(dc, text, maxWidth, candidates as Lang.Array) {
         for (var i = 0; i < candidates.size(); i++) {
             if (dc.getTextWidthInPixels(text, candidates[i]) <= maxWidth) {
@@ -46,7 +45,7 @@ module TimeFormat {
         return candidates[candidates.size() - 1];
     }
 
-    // Groesste Zahlenschrift waehlen, die noch auf 215 px passt.
+    // Largest number font that still fits the screen.
     function fittingFont(dc, text, w) {
         return fitFont(dc, text, w - 12, [
             Graphics.FONT_NUMBER_HOT,

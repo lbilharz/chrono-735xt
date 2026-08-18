@@ -1,11 +1,11 @@
 using Toybox.WatchUi;
 
-// Tastenbelegung der fr735xt (aus der Geraetedefinition des SDK):
-//   enter        -> onSelect          Start / Pause
-//   up           -> onPreviousPage    Moduswechsel (wie Seitenwechsel)
-//   down         -> onNextPage        Runden bzw. Countdown-Einstellungen
-//   up (halten)  -> onMenu            hier bewusst ohne Funktion
-//   esc          -> onBack            Runde / Reset / beenden
+// fr735xt buttons, per the SDK device definition:
+//   enter -> onSelect        start / pause
+//   up    -> onPreviousPage  switch mode
+//   down  -> onNextPage      laps or settings
+//   hold  -> onMenu          unused on purpose
+//   esc   -> onBack          lap / reset / exit
 class MainDelegate extends WatchUi.BehaviorDelegate {
 
     hidden var mView;
@@ -30,13 +30,12 @@ class MainDelegate extends WatchUi.BehaviorDelegate {
         return true;
     }
 
-    // Der Moduswechsel liegt auf HOCH. Ein zu langer Druck darf nicht
-    // zusaetzlich etwas anderes ausloesen.
+    // UP already switches mode; holding it must not add a second action.
     function onMenu() {
         return true;
     }
 
-    // false -> System schliesst die App
+    // false -> the system closes the app
     function onBack() {
         return mView.onBackPressed();
     }
