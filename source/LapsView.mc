@@ -11,6 +11,8 @@ class LapsView extends WatchUi.View {
     hidden var mOffset;
     hidden var mTxtTitle;
     hidden var mTxtEmpty;
+    hidden var mTxtAvg;
+    hidden var mTxtBest;
 
     function initialize(model) {
         View.initialize();
@@ -18,6 +20,8 @@ class LapsView extends WatchUi.View {
         mOffset = 0;
         mTxtTitle = WatchUi.loadResource(Rez.Strings.TitleLaps);
         mTxtEmpty = WatchUi.loadResource(Rez.Strings.LabelNoLaps);
+        mTxtAvg = WatchUi.loadResource(Rez.Strings.LabelAvg);
+        mTxtBest = WatchUi.loadResource(Rez.Strings.LabelBest);
     }
 
     function scroll(direction) {
@@ -49,9 +53,11 @@ class LapsView extends WatchUi.View {
             return;
         }
 
+        drawSummary(dc, w, h * 22 / 100);
+
         // Row 0 is the newest lap. Rounded edge, so keep off the border.
-        var top = h * 36 / 100;
-        var rowHeight = h * 24 / 100;
+        var top = h * 47 / 100;
+        var rowHeight = h * 22 / 100;
         for (var row = 0; row < LAP_ROWS; row++) {
             var index = count - 1 - mOffset - row;
             if (index < 0) {
@@ -66,6 +72,21 @@ class LapsView extends WatchUi.View {
                 TimeFormat.ms(mModel.lapDurationAt(index)),
                 Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER);
         }
+    }
+
+    // Average and best, only worth showing from two laps on.
+    hidden function drawSummary(dc, w, centerY) {
+        var average = mModel.averageLapMs();
+        if (average == null || mModel.laps().size() < 2) {
+            return;
+        }
+        dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(w * 12 / 100, centerY, Graphics.FONT_XTINY,
+            mTxtAvg + " " + TimeFormat.ms(average),
+            Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+        dc.drawText(w * 88 / 100, centerY, Graphics.FONT_XTINY,
+            mTxtBest + " " + TimeFormat.ms(mModel.bestLapMs()),
+            Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER);
     }
 }
 

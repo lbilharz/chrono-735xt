@@ -1,23 +1,31 @@
 <strings>
     <string id="AppName">Chrono</string>
     <string id="ModeStopwatch">CHRONO</string>
-    <string id="ModeCountdown">TIMER</string>
+    <string id="ModeTimer">TIMER</string>
+    <string id="ModeInterval">INTERVAL</string>
     <string id="LabelLap">LAP</string>
+    <string id="LabelWork">WORK</string>
+    <string id="LabelRest">REST</string>
     <string id="LabelEndless">LOOP</string>
     <string id="LabelDone">TIME UP</string>
     <string id="LabelNoLaps">NO LAPS YET</string>
+    <string id="LabelAvg">AVG</string>
+    <string id="LabelBest">BEST</string>
     <string id="TitleLaps">LAPS</string>
     <string id="MenuTitle">SETTINGS</string>
     <string id="MenuDuration">Duration</string>
+    <string id="MenuWork">Work</string>
+    <string id="MenuRest">Rest</string>
     <string id="MenuRounds">Rounds</string>
     <string id="HintField">START = field</string>
-    <string id="HintNavCountdown">Countdown</string>
-    <string id="HintNavStopwatch">Stopwatch</string>
+    <string id="HintNavChrono">Chrono</string>
+    <string id="HintNavTimer">Timer</string>
+    <string id="HintNavInterval">Interval</string>
     <string id="HintNavLaps">Laps</string>
     <string id="HintNavSettings">Settings</string>
     <string id="HintPause">Pause</string>
     <string id="HintResume">Resume</string>
+    <string id="HintRestart">Restart</string>
     <string id="HintKeyLap">Lap</string>
     <string id="HintKeyReset">Reset</string>
-    <string id="HintRestart">Restart</string>
 </strings>

@@ -5,26 +5,38 @@ using Toybox.Lang;
 
 enum {
     MODE_STOPWATCH,
-    MODE_COUNTDOWN
+    MODE_TIMER,
+    MODE_INTERVAL
+}
+const MODE_COUNT = 3;
+
+enum {
+    PHASE_WORK,
+    PHASE_REST
 }
 
-const DEFAULT_COUNTDOWN_MS = 180000;   // 3:00
-const MIN_COUNTDOWN_MS = 5000;         // 0:05
-const MAX_COUNTDOWN_MS = 3600000;      // 60:00
+const DEFAULT_TIMER_MS = 180000;       // 3:00
+const DEFAULT_WORK_MS = 60000;         // 1:00
+const DEFAULT_REST_MS = 30000;         // 0:30
+const MIN_DURATION_MS = 5000;
+const MAX_DURATION_MS = 3600000;       // 60:00
 
 const MAX_LAPS = 30;                   // bounded: 128 KB runtime limit
 const ROUNDS_ENDLESS = 0;
 const MAX_ROUNDS = 50;
 
-const STORAGE_KEY_DURATION = "countdownMs";
+const STORAGE_KEY_TIMER = "countdownMs";
+const STORAGE_KEY_WORK = "workMs";
+const STORAGE_KEY_REST = "restMs";
 const STORAGE_KEY_ROUNDS = "countdownRounds";
 
-// One of these per mode, so paging between them keeps both alive.
+// One of these per mode, so paging between them keeps all three alive.
 class RunState {
 
     var running;
     var finished;
     var roundIndex;     // current round, 1-based
+    var phase;
     var laps as Lang.Array<Lang.Number> = [];
 
     hidden var mStartedAt;
@@ -38,6 +50,7 @@ class RunState {
         running = false;
         finished = false;
         roundIndex = 1;
+        phase = PHASE_WORK;
         laps = [];
         mStartedAt = 0;
         mAccumulated = 0;
@@ -73,6 +86,7 @@ class RunState {
         running = false;
     }
 
+    // Carry the overshoot so phases do not accumulate drift.
     function restartWith(overshoot) {
         mAccumulated = 0;
         mStartedAt = System.getTimer() - overshoot;
@@ -83,15 +97,19 @@ class RunState {
 class ChronoModel {
 
     var mode;
-    var durationMs;
-    var rounds;         // 0 = endless
+    var timerMs;
+    var workMs;
+    var restMs;
+    var rounds;         // interval only, 0 = endless
 
     hidden var mStates as Lang.Array;
 
     function initialize() {
         mode = MODE_STOPWATCH;
-        mStates = [new RunState(), new RunState()];
-        durationMs = loadDuration();
+        mStates = [new RunState(), new RunState(), new RunState()];
+        timerMs = loadDuration(STORAGE_KEY_TIMER, DEFAULT_TIMER_MS);
+        workMs = loadDuration(STORAGE_KEY_WORK, DEFAULT_WORK_MS);
+        restMs = loadDuration(STORAGE_KEY_REST, DEFAULT_REST_MS);
         rounds = loadRounds();
     }
 
@@ -117,29 +135,42 @@ class ChronoModel {
         return state().roundIndex;
     }
 
+    function phase() {
+        return state().phase;
+    }
+
     function isIdle() {
         return state().isIdle();
     }
 
-    function elapsedMs() {
-        return state().elapsedMs();
+    // A timer keeps running while another page is showing.
+    function anyRunning() {
+        for (var i = 0; i < MODE_COUNT; i++) {
+            if ((mStates[i] as RunState).running) {
+                return true;
+            }
+        }
+        return false;
     }
 
-    // The countdown keeps running while the stopwatch page is showing.
-    function anyRunning() {
-        return mStates[MODE_STOPWATCH].running || mStates[MODE_COUNTDOWN].running;
+    // What the current mode counts towards.
+    function targetMs() {
+        if (mode == MODE_TIMER) {
+            return timerMs;
+        }
+        if (mode == MODE_INTERVAL) {
+            return (phase() == PHASE_WORK) ? workMs : restMs;
+        }
+        return 0;
     }
 
     // Counting up, or time left.
     function displayMs() {
-        if (mode == MODE_COUNTDOWN) {
-            var rest = durationMs - elapsedMs();
-            if (rest < 0) {
-                return 0;
-            }
-            return rest;
+        if (mode == MODE_STOPWATCH) {
+            return state().elapsedMs();
         }
-        return elapsedMs();
+        var rest = targetMs() - state().elapsedMs();
+        return (rest < 0) ? 0 : rest;
     }
 
     function startStop() {
@@ -150,9 +181,9 @@ class ChronoModel {
         state().reset();
     }
 
-    // Paging between the modes keeps both states, so this only moves the view.
+    // Paging keeps every state, so this only moves the view.
     function switchMode() {
-        mode = (mode == MODE_STOPWATCH) ? MODE_COUNTDOWN : MODE_STOPWATCH;
+        mode = (mode + 1) % MODE_COUNT;
         return true;
     }
 
@@ -182,71 +213,120 @@ class ChronoModel {
     }
 
     function lastLapMs() {
-        return lapDurationAt(laps().size() - 1);
+        return lapDurationAt(state().laps.size() - 1);
+    }
+
+    function averageLapMs() {
+        var count = state().laps.size();
+        if (count == 0) {
+            return null;
+        }
+        return state().laps[count - 1] / count;
+    }
+
+    function bestLapMs() {
+        var count = state().laps.size();
+        if (count == 0) {
+            return null;
+        }
+        var best = lapDurationAt(0);
+        for (var i = 1; i < count; i++) {
+            var lap = lapDurationAt(i);
+            if (lap < best) {
+                best = lap;
+            }
+        }
+        return best;
     }
 
     // ---- Settings -------------------------------------------------------
 
-    // Pure: the settings view edits a copy and commits on close.
+    function clampDuration(value) {
+        if (value < MIN_DURATION_MS) {
+            return MIN_DURATION_MS;
+        }
+        return (value > MAX_DURATION_MS) ? MAX_DURATION_MS : value;
+    }
+
     function nextRounds(value, delta) {
         var next = value + delta;
         if (next < ROUNDS_ENDLESS) {
             return ROUNDS_ENDLESS;
         }
-        if (next > MAX_ROUNDS) {
-            return MAX_ROUNDS;
-        }
-        return next;
+        return (next > MAX_ROUNDS) ? MAX_ROUNDS : next;
     }
 
     // One flash write per commit, never per keypress.
-    function setDuration(value) {
-        if (value < MIN_COUNTDOWN_MS) {
-            value = MIN_COUNTDOWN_MS;
-        } else if (value > MAX_COUNTDOWN_MS) {
-            value = MAX_COUNTDOWN_MS;
-        }
-        if (value == durationMs) {
-            return;
-        }
-        durationMs = value;
-        mStates[MODE_COUNTDOWN].finished = false;
-        saveDuration();
+    function setTimer(value) {
+        timerMs = clampDuration(value);
+        mStates[MODE_TIMER].finished = false;
+        save(STORAGE_KEY_TIMER, timerMs);
     }
 
-    function setRounds(value) {
-        if (value == rounds) {
-            return;
-        }
-        rounds = value;
-        saveRounds();
+    function setInterval(work, rest, roundCount) {
+        workMs = clampDuration(work);
+        restMs = (rest < 0) ? 0 : rest;
+        rounds = roundCount;
+        mStates[MODE_INTERVAL].finished = false;
+        save(STORAGE_KEY_WORK, workMs);
+        save(STORAGE_KEY_REST, restMs);
+        save(STORAGE_KEY_ROUNDS, rounds);
     }
 
     // ---- Run ------------------------------------------------------------
 
-    // Call per tick. true = countdown finished for good.
+    // Call per tick. Polls every mode, not just the visible one.
     function poll() {
-        var timer = mStates[MODE_COUNTDOWN] as RunState;
-        if (!timer.running || timer.finished) {
-            return false;
-        }
-        var elapsed = timer.elapsedMs();
-        if (elapsed < durationMs) {
-            return false;
-        }
+        pollTimer();
+        pollInterval();
+    }
 
-        if (rounds == ROUNDS_ENDLESS || timer.roundIndex < rounds) {
-            // Carry the overshoot so rounds do not accumulate drift.
-            timer.roundIndex++;
-            timer.restartWith(elapsed - durationMs);
-            vibrate(false);
-            return false;
+    hidden function pollTimer() {
+        var timer = mStates[MODE_TIMER] as RunState;
+        if (!timer.running || timer.finished || timer.elapsedMs() < timerMs) {
+            return;
         }
-
-        timer.stopAt(durationMs);
+        timer.stopAt(timerMs);
         timer.finished = true;
         vibrate(true);
-        return true;
+    }
+
+    // Rounds count work phases; the last one is not followed by a rest.
+    hidden function pollInterval() {
+        var interval = mStates[MODE_INTERVAL] as RunState;
+        if (!interval.running || interval.finished) {
+            return;
+        }
+        var target = (interval.phase == PHASE_WORK) ? workMs : restMs;
+        var elapsed = interval.elapsedMs();
+        if (elapsed < target) {
+            return;
+        }
+        var overshoot = elapsed - target;
+
+        if (interval.phase == PHASE_REST) {
+            interval.roundIndex++;
+            interval.phase = PHASE_WORK;
+            interval.restartWith(overshoot);
+            vibrate(false);
+            return;
+        }
+
+        var lastRound = (rounds != ROUNDS_ENDLESS && interval.roundIndex >= rounds);
+        if (lastRound) {
+            interval.stopAt(target);
+            interval.finished = true;
+            vibrate(true);
+            return;
+        }
+
+        if (restMs > 0) {
+            interval.phase = PHASE_REST;
+        } else {
+            interval.roundIndex++;
+        }
+        interval.restartWith(overshoot);
+        vibrate(false);
     }
 
     // No TONE_* symbols in this device's API, so vibration only.
@@ -273,12 +353,12 @@ class ChronoModel {
 
     // ---- Storage --------------------------------------------------------
 
-    hidden function loadDuration() {
-        var stored = readValue(STORAGE_KEY_DURATION);
-        if (stored != null && stored >= MIN_COUNTDOWN_MS && stored <= MAX_COUNTDOWN_MS) {
+    hidden function loadDuration(key, fallback) {
+        var stored = readValue(key);
+        if (stored != null && stored >= 0 && stored <= MAX_DURATION_MS) {
             return stored;
         }
-        return DEFAULT_COUNTDOWN_MS;
+        return fallback;
     }
 
     hidden function loadRounds() {
@@ -286,7 +366,7 @@ class ChronoModel {
         if (stored != null && stored >= ROUNDS_ENDLESS && stored <= MAX_ROUNDS) {
             return stored;
         }
-        return 1;
+        return 8;
     }
 
     hidden function readValue(key) {
@@ -294,21 +374,12 @@ class ChronoModel {
             return null;
         }
         var stored = Application.Storage.getValue(key);
-        if (stored instanceof Lang.Number) {
-            return stored;
-        }
-        return null;
+        return (stored instanceof Lang.Number) ? stored : null;
     }
 
-    hidden function saveDuration() {
+    hidden function save(key, value) {
         if (Application has :Storage) {
-            Application.Storage.setValue(STORAGE_KEY_DURATION, durationMs);
-        }
-    }
-
-    hidden function saveRounds() {
-        if (Application has :Storage) {
-            Application.Storage.setValue(STORAGE_KEY_ROUNDS, rounds);
+            Application.Storage.setValue(key, value);
         }
     }
 }

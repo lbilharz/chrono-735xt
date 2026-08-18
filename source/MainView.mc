@@ -47,12 +47,16 @@ class MainView extends WatchUi.View {
     hidden var mTicking;
 
     // Loaded once: loadResource would otherwise run several times per frame.
-    hidden var mTxtStopwatch;
-    hidden var mTxtCountdown;
+    hidden var mTxtChrono;
+    hidden var mTxtTimer;
+    hidden var mTxtInterval;
     hidden var mTxtLap;
+    hidden var mTxtWork;
+    hidden var mTxtRest;
     hidden var mTxtDone;
-    hidden var mHintNavCountdown;
-    hidden var mHintNavStopwatch;
+    hidden var mHintNavChrono;
+    hidden var mHintNavTimer;
+    hidden var mHintNavInterval;
     hidden var mHintNavLaps;
     hidden var mHintNavSettings;
     hidden var mHintPause;
@@ -67,12 +71,16 @@ class MainView extends WatchUi.View {
         mTimer = new Timer.Timer();
         mTicking = false;
 
-        mTxtStopwatch = WatchUi.loadResource(Rez.Strings.ModeStopwatch);
-        mTxtCountdown = WatchUi.loadResource(Rez.Strings.ModeCountdown);
+        mTxtChrono = WatchUi.loadResource(Rez.Strings.ModeStopwatch);
+        mTxtTimer = WatchUi.loadResource(Rez.Strings.ModeTimer);
+        mTxtInterval = WatchUi.loadResource(Rez.Strings.ModeInterval);
         mTxtLap = WatchUi.loadResource(Rez.Strings.LabelLap);
+        mTxtWork = WatchUi.loadResource(Rez.Strings.LabelWork);
+        mTxtRest = WatchUi.loadResource(Rez.Strings.LabelRest);
         mTxtDone = WatchUi.loadResource(Rez.Strings.LabelDone);
-        mHintNavCountdown = WatchUi.loadResource(Rez.Strings.HintNavCountdown);
-        mHintNavStopwatch = WatchUi.loadResource(Rez.Strings.HintNavStopwatch);
+        mHintNavChrono = WatchUi.loadResource(Rez.Strings.HintNavChrono);
+        mHintNavTimer = WatchUi.loadResource(Rez.Strings.HintNavTimer);
+        mHintNavInterval = WatchUi.loadResource(Rez.Strings.HintNavInterval);
         mHintNavLaps = WatchUi.loadResource(Rez.Strings.HintNavLaps);
         mHintNavSettings = WatchUi.loadResource(Rez.Strings.HintNavSettings);
         mHintPause = WatchUi.loadResource(Rez.Strings.HintPause);
@@ -186,13 +194,19 @@ class MainView extends WatchUi.View {
 
     // Header: heart rate left, mode centered, battery right.
     hidden function drawStatus(dc, w) {
-        var text = (mModel.mode == MODE_STOPWATCH) ? mTxtStopwatch : mTxtCountdown;
         dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(w / 2, Y_HEADER, Graphics.FONT_XTINY, text,
+        dc.drawText(w / 2, Y_HEADER, Graphics.FONT_XTINY, modeName(mModel.mode),
             Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
 
         drawHeartRate(dc, STATUS_LEFT, Y_HEADER);
         drawBattery(dc, STATUS_RIGHT, Y_HEADER);
+    }
+
+    hidden function modeName(mode) {
+        if (mode == MODE_STOPWATCH) {
+            return mTxtChrono;
+        }
+        return (mode == MODE_TIMER) ? mTxtTimer : mTxtInterval;
     }
 
     // Empty corner while the sensor has no reading.
@@ -269,22 +283,19 @@ class MainView extends WatchUi.View {
             candidates = [
                 Graphics.FONT_LARGE, Graphics.FONT_MEDIUM, Graphics.FONT_SMALL
             ];
-        } else if (mModel.mode == MODE_COUNTDOWN) {
-            // Short enough for the number font.
-            text = roundsText();
-            color = Graphics.COLOR_WHITE;
+        } else if (mModel.mode == MODE_INTERVAL) {
+            text = phaseText();
+            color = (mModel.phase() == PHASE_WORK)
+                ? Graphics.COLOR_WHITE : Graphics.COLOR_YELLOW;
             candidates = [
-                Graphics.FONT_NUMBER_MEDIUM, Graphics.FONT_NUMBER_MILD, Graphics.FONT_LARGE
+                Graphics.FONT_LARGE, Graphics.FONT_MEDIUM, Graphics.FONT_SMALL
             ];
-        } else {
+        } else if (mModel.mode == MODE_STOPWATCH) {
             var lap = mModel.lastLapMs();
             if (lap != null) {
                 text = mTxtLap
                     + " " + mModel.laps().size().format("%d")
                     + "   " + TimeFormat.ms(lap);
-                candidates = [
-                    Graphics.FONT_MEDIUM, Graphics.FONT_SMALL, Graphics.FONT_XTINY
-                ];
             }
         }
 
@@ -296,15 +307,14 @@ class MainView extends WatchUi.View {
             text, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
     }
 
-    // "2/5" speaks for itself. Empty for a single round.
-    hidden function roundsText() {
+    // Phase plus counter, e.g. "WORK 2/5". Endless drops the total.
+    hidden function phaseText() {
+        var label = (mModel.phase() == PHASE_WORK) ? mTxtWork : mTxtRest;
+        var count = mModel.roundIndex().format("%d");
         if (mModel.rounds == ROUNDS_ENDLESS) {
-            return mModel.roundIndex().format("%d");
+            return label + "  " + count;
         }
-        if (mModel.rounds > 1) {
-            return mModel.roundIndex().format("%d") + "/" + mModel.rounds.format("%d");
-        }
-        return null;
+        return label + "  " + count + "/" + mModel.rounds.format("%d");
     }
 
     // Two lines like the system views: button icon, then the word. Idle shows
@@ -325,13 +335,8 @@ class MainView extends WatchUi.View {
         } else if (mModel.isIdle()) {
             icon1 = ICON_UP;
             icon2 = ICON_DOWN;
-            if (mModel.mode == MODE_STOPWATCH) {
-                text1 = mHintNavCountdown;
-                text2 = mHintNavLaps;
-            } else {
-                text1 = mHintNavStopwatch;
-                text2 = mHintNavSettings;
-            }
+            text1 = nextModeName();
+            text2 = (mModel.mode == MODE_STOPWATCH) ? mHintNavLaps : mHintNavSettings;
         } else {
             icon1 = ICON_PLAY;
             text1 = mModel.finished() ? mHintRestart : mHintResume;
@@ -357,6 +362,14 @@ class MainView extends WatchUi.View {
         if (text2 != null) {
             drawHintLine(dc, left, Y_HINT2, text2, icon2);
         }
+    }
+
+    hidden function nextModeName() {
+        var next = (mModel.mode + 1) % MODE_COUNT;
+        if (next == MODE_STOPWATCH) {
+            return mHintNavChrono;
+        }
+        return (next == MODE_TIMER) ? mHintNavTimer : mHintNavInterval;
     }
 
     hidden function lineWidth(dc, text) {

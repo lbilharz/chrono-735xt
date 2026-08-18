@@ -34,25 +34,27 @@ app's dashboard link on your phone, install from the Connect IQ app.
 
 ## Controls
 
-| Button | Chrono | Timer |
-|---|---|---|
-| START | start / pause / resume | start / pause / resume |
-| UP | → Timer | → Chrono |
-| DOWN | lap list | settings |
-| BACK | lap · reset · exit | reset · exit |
+Three pages, cycled with UP: **Chrono** counts up with laps, **Timer** counts
+one duration down, **Interval** alternates work and rest for a number of rounds.
 
-In settings, UP/DOWN change the focused field, START moves to the next one
-(minutes → seconds → rounds), BACK saves and closes. Minutes step by 1, seconds
-by 5, rounds by 1.
+| Button | Chrono | Timer | Interval |
+|---|---|---|---|
+| START | start / pause / resume | ← | ← |
+| UP | → Timer | → Interval | → Chrono |
+| DOWN | lap list | settings | settings |
+| BACK | lap · reset · exit | reset · exit | reset · exit |
 
-Rounds: 1 is a plain timer, 2–50 are intervals, 0 runs forever. Two buzzes
-between rounds, three at the end.
+In settings, UP/DOWN change the focused field and START moves to the next one,
+minutes and seconds separately. BACK saves and closes. Minutes step by 1,
+seconds by 5, rounds by 1.
 
-Each mode keeps its own state, so paging between them changes the view and
-nothing else. A running timer keeps counting and still alerts while the
-stopwatch page is showing. Leaving the app stops everything: a watch app is
-killed on exit, and CIQ 2.4 background services only wake every five minutes,
-which is useless for an alarm.
+Rounds count work phases, and the last one has no rest after it. Set rounds to
+0 for endless. Two buzzes on a phase change, three at the end.
+
+Every page keeps its own state, so paging only changes the view. A running timer
+keeps counting, and still alerts, while another page is showing. Leaving the app
+stops everything: a watch app is killed on exit, and CIQ 2.4 background services
+only wake every five minutes, which is useless for an alarm.
 
 ## Notes on the device
 
@@ -101,8 +103,7 @@ heights measured in the simulator.
 
 ## Ideas
 
-- Separate work and rest phases for intervals
-- Lap summary after stopping: average, best
-- Several stored durations instead of one
+- Several stored durations instead of one. Held off so far: without text input
+  the presets stay nameless numbers.
 
 MIT
