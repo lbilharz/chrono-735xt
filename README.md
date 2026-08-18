@@ -1,7 +1,7 @@
 # Chrono
 
 Stopwatch and interval timer for the Garmin Forerunner 735XT.
-Connect IQ watch app, one target device, built from the command line.
+Connect IQ watch app, built from the command line.
 
 ## Setup
 
@@ -23,6 +23,9 @@ from `current-sdk.cfg`, so switching versions in the SDK Manager is enough.
 ./install.sh          # sideload to a mounted watch
 ./export.sh           # -> bin/chrono.iq for the store
 ```
+
+`DEVICE` picks the target for the first three, e.g. `DEVICE=fr265 ./run.sh`.
+`export.sh` always builds every product in the manifest.
 
 WebStorm picks up the run configurations in `.run/` automatically. It has no
 Monkey C support; register `*.mc` under Settings > Editor > File Types for
@@ -96,10 +99,31 @@ source/
   AdjustView.mc     shared value-editing base + delegate
   LapsView.mc       lap list
   TimeFormat.mc     time formatting, font fitting
+  Layout.mc         screen geometry
+tools/
+  make_icon.py      launcher icon at any size
 ```
 
-Vertical positions are constants at the top of `MainView.mc`, derived from font
-heights measured in the simulator.
+Nothing is positioned in fixed pixels. Each view stacks its rows from the
+screen size and the heights of the fonts it actually uses, and asks `Layout`
+how much of a row is on screen. Round and semi-round displays are the same
+circle - diameter = width, centre in the middle of the image - so one chord
+formula covers both, and a rectangle has no inset. Where the circle leaves a
+row too narrow, `Layout.fitRow` slides it towards the middle; on the 735XT,
+which is cut off top and bottom before that point, nothing moves.
+
+## Other devices
+
+Adding a product to `manifest.xml` is one line, but the device has to be
+installed in the SDK Manager first or the build refuses it. Each launcher icon
+size needs its own `resources-<device>/drawables/`; `tools/make_icon.py` draws
+one at any size.
+
+Next in line is the Forerunner 265: 416 x 416 round, touch, but the same five
+buttons, so the controls carry over unchanged. Its 60 x 60 icon is already in
+`resources-fr265/`. Worth knowing before adding more: other devices do have
+`TONE_*` and do deliver key events, so the alert and the hold-to-repeat path
+could come back for them alone.
 
 ## Ideas
 

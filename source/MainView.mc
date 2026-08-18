@@ -7,30 +7,16 @@ using Toybox.Activity;
 using Toybox.Sensor;
 
 const TICK_MS = 100;
-
-// Vertical layout for 180 px, from font heights measured in the simulator:
-// header 19, time 59, subline up to 47, two hint lines of 19.
-const Y_HEADER = 16;   // line center
-const Y_TIME = 57;
-const Y_SUB = 110;
-
-// The display is a circle clipped top and bottom: at the header line only
-// x 30..185 is visible, so the status row stays well inside that.
-const STATUS_LEFT = 38;
-const STATUS_RIGHT = 177;
-const BATTERY_W = 22;
-const BATTERY_H = 12;
-const HEART_W = 13;
 const BATTERY_LOW = 20;
-const Y_HINT1 = 143;   // line center, not top
-const Y_HINT2 = 163;
+
+// A line is only usable where this much of the width is on screen.
+const ROW_MIN_WIDTH = 66;
+
+const HEADER_FONT = Graphics.FONT_XTINY;
+const HINT_FONT = Graphics.FONT_XTINY;
 
 // Icons are drawn, not typed: the API has no icon font, and "^" and "v" from
 // the text font sit at different heights.
-const ICON_W = 11;
-const ICON_H = 9;
-const ICON_GAP = 6;
-
 enum {
     ICON_NONE,
     ICON_UP,
@@ -45,6 +31,25 @@ class MainView extends WatchUi.View {
     hidden var mModel;
     hidden var mTimer;
     hidden var mTicking;
+
+    // Layout, computed once from screen size and font heights.
+    hidden var mW;
+    hidden var mYHeader;
+    hidden var mYTime;
+    hidden var mYSub;
+    hidden var mYHint1;
+    hidden var mYHint2;
+    hidden var mTimeMaxW;
+    hidden var mSubMaxW;
+    hidden var mStatusLeft;
+    hidden var mStatusRight;
+    hidden var mHintRight;
+    hidden var mBattW;
+    hidden var mBattH;
+    hidden var mHeartW;
+    hidden var mIconW;
+    hidden var mIconH;
+    hidden var mIconGap;
 
     // Loaded once: loadResource would otherwise run several times per frame.
     hidden var mTxtChrono;
@@ -90,6 +95,44 @@ class MainView extends WatchUi.View {
         mHintRestart = WatchUi.loadResource(Rez.Strings.HintRestart);
     }
 
+    // ---- Layout ---------------------------------------------------------
+
+    // A stack from both ends: header under the top edge, two hint lines above
+    // the bottom one, the time under the header, the subline in what is left.
+    function onLayout(dc) {
+        mW = dc.getWidth();
+        var h = dc.getHeight();
+        var margin = h * 4 / 100;
+        var gap = h * 2 / 100;
+
+        var headerH = dc.getFontHeight(HEADER_FONT);
+        var hintH = dc.getFontHeight(HINT_FONT);
+        var timeH = dc.getFontHeight(Graphics.FONT_NUMBER_HOT);
+
+        mYHeader = Layout.fitRow(dc, margin + headerH / 2, headerH, ROW_MIN_WIDTH, 1);
+        mYTime = mYHeader + headerH / 2 + gap + timeH / 2;
+        mYHint2 = Layout.fitRow(dc, h - margin - hintH / 2, hintH, ROW_MIN_WIDTH, -1);
+        mYHint1 = mYHint2 - hintH - 1;
+        mYSub = ((mYTime + timeH / 2) + (mYHint1 - hintH / 2)) / 2;
+
+        mTimeMaxW = Layout.widthFor(dc, mYTime, timeH);
+        mSubMaxW = Layout.widthFor(dc, mYSub, dc.getFontHeight(Graphics.FONT_LARGE));
+
+        // Sized off the header font so the row stays one visual line.
+        mBattH = headerH * 2 / 3;
+        mBattW = mBattH * 2 - 2;
+        mHeartW = mBattH + 1;
+        var statusInset = Layout.inset(dc, mYHeader - mBattH / 2);
+        mStatusLeft = statusInset + Layout.pad(dc);
+        mStatusRight = mW - statusInset - Layout.pad(dc);
+
+        mIconW = hintH / 2 + 2;
+        mIconH = hintH / 2;
+        mIconGap = hintH / 3;
+        // Both hint lines use the lower, narrower edge, so neither shifts.
+        mHintRight = Layout.right(dc, mYHint2 + hintH / 3);
+    }
+
     function onShow() {
         syncTicker();
         WatchUi.requestUpdate();
@@ -107,7 +150,7 @@ class MainView extends WatchUi.View {
         WatchUi.requestUpdate();
     }
 
-    // UP: page between the two modes, like paging between activities.
+    // UP: page between the modes, like paging between activities.
     function onSwitchMode() {
         if (mModel.switchMode()) {
             syncTicker();
@@ -180,26 +223,24 @@ class MainView extends WatchUi.View {
     // ---- Drawing --------------------------------------------------------
 
     function onUpdate(dc) {
-        var w = dc.getWidth();
-
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
         dc.clear();
 
-        drawStatus(dc, w);
+        drawStatus(dc);
         // Hints align to the time so they stay put when the text changes.
-        var left = drawTime(dc, w);
-        drawSubline(dc, w);
-        drawHints(dc, w, left);
+        var left = drawTime(dc);
+        drawSubline(dc);
+        drawHints(dc, left);
     }
 
     // Header: heart rate left, mode centered, battery right.
-    hidden function drawStatus(dc, w) {
+    hidden function drawStatus(dc) {
         dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(w / 2, Y_HEADER, Graphics.FONT_XTINY, modeName(mModel.mode),
+        dc.drawText(mW / 2, mYHeader, HEADER_FONT, modeName(mModel.mode),
             Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
 
-        drawHeartRate(dc, STATUS_LEFT, Y_HEADER);
-        drawBattery(dc, STATUS_RIGHT, Y_HEADER);
+        drawHeartRate(dc, mStatusLeft, mYHeader);
+        drawBattery(dc, mStatusRight, mYHeader);
     }
 
     hidden function modeName(mode) {
@@ -209,20 +250,23 @@ class MainView extends WatchUi.View {
         return (mode == MODE_TIMER) ? mTxtTimer : mTxtInterval;
     }
 
-    // Empty corner while the sensor has no reading.
+    // Grey heart while the sensor has no reading.
     hidden function drawHeartRate(dc, left, centerY) {
         var rate = heartRate();
+        var lobe = mHeartW / 3;
 
         dc.setColor(rate != null ? Graphics.COLOR_RED : Graphics.COLOR_DK_GRAY,
             Graphics.COLOR_TRANSPARENT);
-        dc.fillCircle(left + 4, centerY - 2, 4);
-        dc.fillCircle(left + 9, centerY - 2, 4);
+        dc.fillCircle(left + lobe, centerY - lobe / 2, lobe);
+        dc.fillCircle(left + mHeartW - lobe, centerY - lobe / 2, lobe);
         dc.fillPolygon([
-            [left, centerY], [left + 6, centerY + 6], [left + HEART_W, centerY]
+            [left, centerY],
+            [left + mHeartW / 2, centerY + mHeartW / 2],
+            [left + mHeartW, centerY]
         ]);
 
         dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(left + HEART_W + 3, centerY, Graphics.FONT_XTINY,
+        dc.drawText(left + mHeartW + 3, centerY, HEADER_FONT,
             rate != null ? rate.format("%d") : "--",
             Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
     }
@@ -238,28 +282,30 @@ class MainView extends WatchUi.View {
 
     hidden function drawBattery(dc, right, centerY) {
         var percent = System.getSystemStats().battery;
-        var left = right - BATTERY_W - 3;
-        var top = centerY - BATTERY_H / 2;
+        var nub = mBattH / 4;
+        var left = right - mBattW - nub;
+        var top = centerY - mBattH / 2;
 
         dc.setColor(percent <= BATTERY_LOW ? Graphics.COLOR_RED : Graphics.COLOR_LT_GRAY,
             Graphics.COLOR_TRANSPARENT);
-        dc.drawRectangle(left, top, BATTERY_W, BATTERY_H);
-        dc.fillRectangle(left + BATTERY_W, centerY - 3, 3, 6);
+        dc.drawRectangle(left, top, mBattW, mBattH);
+        dc.fillRectangle(left + mBattW, centerY - mBattH / 4, nub, mBattH / 2);
 
-        var fill = ((BATTERY_W - 6) * percent / 100).toNumber();
+        var wall = mBattH / 4;
+        var fill = ((mBattW - 2 * wall) * percent / 100).toNumber();
         if (fill > 0) {
-            dc.fillRectangle(left + 3, top + 3, fill, BATTERY_H - 6);
+            dc.fillRectangle(left + wall, top + wall, fill, mBattH - 2 * wall);
         }
     }
 
     // Returns the left edge of the time, which the hint lines align to.
-    hidden function drawTime(dc, w) {
+    hidden function drawTime(dc) {
         var text = TimeFormat.ms(mModel.displayMs());
-        var font = TimeFormat.fittingFont(dc, text, w);
+        var font = TimeFormat.fittingFont(dc, text, mTimeMaxW);
         dc.setColor(timeColor(), Graphics.COLOR_TRANSPARENT);
-        dc.drawText(w / 2, Y_TIME, font, text,
+        dc.drawText(mW / 2, mYTime, font, text,
             Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
-        return (w - dc.getTextWidthInPixels(text, font)) / 2;
+        return (mW - dc.getTextWidthInPixels(text, font)) / 2;
     }
 
     hidden function timeColor() {
@@ -272,24 +318,20 @@ class MainView extends WatchUi.View {
         return Graphics.COLOR_YELLOW;   // paused
     }
 
-    hidden function drawSubline(dc, w) {
+    hidden function drawSubline(dc) {
         var text = null;
         var color = Graphics.COLOR_LT_GRAY;
-        var candidates = null;
+        var candidates = [
+            Graphics.FONT_LARGE, Graphics.FONT_MEDIUM, Graphics.FONT_SMALL
+        ];
 
         if (mModel.finished()) {
             text = mTxtDone;
             color = Graphics.COLOR_RED;
-            candidates = [
-                Graphics.FONT_LARGE, Graphics.FONT_MEDIUM, Graphics.FONT_SMALL
-            ];
         } else if (mModel.mode == MODE_INTERVAL) {
             text = phaseText();
             color = (mModel.phase() == PHASE_WORK)
                 ? Graphics.COLOR_WHITE : Graphics.COLOR_YELLOW;
-            candidates = [
-                Graphics.FONT_LARGE, Graphics.FONT_MEDIUM, Graphics.FONT_SMALL
-            ];
         } else if (mModel.mode == MODE_STOPWATCH) {
             var lap = mModel.lastLapMs();
             if (lap != null) {
@@ -306,7 +348,7 @@ class MainView extends WatchUi.View {
             return;
         }
         dc.setColor(color, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(w / 2, Y_SUB, TimeFormat.fitFont(dc, text, w - 16, candidates),
+        dc.drawText(mW / 2, mYSub, TimeFormat.fitFont(dc, text, mSubMaxW, candidates),
             text, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
     }
 
@@ -322,7 +364,7 @@ class MainView extends WatchUi.View {
 
     // Two lines like the system views: button icon, then the word. Idle shows
     // where UP and DOWN lead, otherwise what START and BACK currently do.
-    hidden function drawHints(dc, w, left) {
+    hidden function drawHints(dc, left) {
         var text1;
         var text2 = null;
         var icon1;
@@ -349,7 +391,7 @@ class MainView extends WatchUi.View {
 
         dc.setColor(Graphics.COLOR_DK_GRAY, Graphics.COLOR_TRANSPARENT);
 
-        // Keep a long word off the right edge.
+        // Keep a long word off the rounded edge.
         var width = lineWidth(dc, text1);
         if (text2 != null) {
             var second = lineWidth(dc, text2);
@@ -357,13 +399,13 @@ class MainView extends WatchUi.View {
                 width = second;
             }
         }
-        if (left + width > w - 10) {
-            left = w - 10 - width;
+        if (left + width > mHintRight) {
+            left = mHintRight - width;
         }
 
-        drawHintLine(dc, left, Y_HINT1, text1, icon1);
+        drawHintLine(dc, left, mYHint1, text1, icon1);
         if (text2 != null) {
-            drawHintLine(dc, left, Y_HINT2, text2, icon2);
+            drawHintLine(dc, left, mYHint2, text2, icon2);
         }
     }
 
@@ -376,20 +418,21 @@ class MainView extends WatchUi.View {
     }
 
     hidden function lineWidth(dc, text) {
-        return ICON_W + ICON_GAP + dc.getTextWidthInPixels(text, Graphics.FONT_XTINY);
+        return mIconW + mIconGap + dc.getTextWidthInPixels(text, HINT_FONT);
     }
 
     hidden function drawHintLine(dc, left, centerY, text, icon) {
         drawIcon(dc, left, centerY, icon);
-        dc.drawText(left + ICON_W + ICON_GAP, centerY, Graphics.FONT_XTINY, text,
+        dc.drawText(left + mIconW + mIconGap, centerY, HINT_FONT, text,
             Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
     }
 
     // One box for every icon, so the lines line up.
     hidden function drawIcon(dc, left, centerY, icon) {
-        var half = ICON_H / 2;
-        var right = left + ICON_W;
-        var middle = left + ICON_W / 2;
+        var half = mIconH / 2;
+        var right = left + mIconW;
+        var middle = left + mIconW / 2;
+        var bar = (mIconW + 1) / 4;
 
         if (icon == ICON_UP) {
             dc.fillPolygon([
@@ -404,14 +447,14 @@ class MainView extends WatchUi.View {
                 [left + 1, centerY - half], [right - 1, centerY], [left + 1, centerY + half]
             ]);
         } else if (icon == ICON_PAUSE) {
-            dc.fillRectangle(left + 1, centerY - half, 3, ICON_H);
-            dc.fillRectangle(left + 7, centerY - half, 3, ICON_H);
+            dc.fillRectangle(left + 1, centerY - half, bar, mIconH);
+            dc.fillRectangle(right - 1 - bar, centerY - half, bar, mIconH);
         } else if (icon == ICON_BACK) {
-            // Left arrow: the button's curved hook is mush at 11 px.
+            // Left arrow: the button's curved hook is mush at this size.
             dc.fillPolygon([
-                [left, centerY], [left + 5, centerY - half], [left + 5, centerY + half]
+                [left, centerY], [middle, centerY - half], [middle, centerY + half]
             ]);
-            dc.fillRectangle(left + 5, centerY - 1, ICON_W - 5, 3);
+            dc.fillRectangle(middle, centerY - bar / 2, mIconW - mIconW / 2, bar);
         }
     }
 }

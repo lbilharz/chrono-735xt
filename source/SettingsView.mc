@@ -7,6 +7,8 @@ const STEP_SECONDS = 5;    // 6:20 in four presses, not twenty
 const MAX_MINUTES = 60;
 const MAX_SECONDS = 55;
 
+const ROW_FONT = Graphics.FONT_MEDIUM;
+
 const PART_NONE = 0;
 const PART_MINUTES = 1;
 const PART_SECONDS = 2;
@@ -34,6 +36,13 @@ class SettingsView extends AdjustView {
     hidden var mTxtEndless;
     hidden var mTxtHint;
 
+    // Row geometry, computed once.
+    hidden var mYTitle;
+    hidden var mYHint;
+    hidden var mRowStep;
+    hidden var mRowMid;
+    hidden var mBar;
+
     function initialize(model) {
         AdjustView.initialize();
         mModel = model;
@@ -53,6 +62,18 @@ class SettingsView extends AdjustView {
         mTxtRounds = WatchUi.loadResource(Rez.Strings.MenuRounds);
         mTxtEndless = WatchUi.loadResource(Rez.Strings.LabelEndless);
         mTxtHint = WatchUi.loadResource(Rez.Strings.HintField);
+    }
+
+    // Rows spaced by their own font, centred just below the middle so the
+    // title and the hint keep their air.
+    function onLayout(dc) {
+        var h = dc.getHeight();
+        var rowH = dc.getFontHeight(ROW_FONT);
+        mYTitle = h * 4 / 100;
+        mYHint = h * 88 / 100;
+        mRowStep = rowH * 3 / 2;
+        mRowMid = h * 52 / 100;
+        mBar = rowH / 8;
     }
 
     // ---- Input ----------------------------------------------------------
@@ -97,25 +118,24 @@ class SettingsView extends AdjustView {
 
     function onUpdate(dc) {
         var w = dc.getWidth();
-        var h = dc.getHeight();
 
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
         dc.clear();
 
         dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(w / 2, h * 4 / 100, Graphics.FONT_TINY, mTxtTitle,
+        dc.drawText(w / 2, mYTitle, Graphics.FONT_TINY, mTxtTitle,
             Graphics.TEXT_JUSTIFY_CENTER);
 
         if (mInterval) {
-            drawTimeRow(dc, w, 58, mTxtWork, mWork, activePart(0));
-            drawTimeRow(dc, w, 94, mTxtRest, mRest, activePart(2));
-            drawRoundsRow(dc, w, 130);
+            drawTimeRow(dc, mRowMid - mRowStep, mTxtWork, mWork, activePart(0));
+            drawTimeRow(dc, mRowMid, mTxtRest, mRest, activePart(2));
+            drawRoundsRow(dc, mRowMid + mRowStep);
         } else {
-            drawTimeRow(dc, w, 90, mTxtWork, mWork, activePart(0));
+            drawTimeRow(dc, mRowMid, mTxtWork, mWork, activePart(0));
         }
 
         dc.setColor(Graphics.COLOR_DK_GRAY, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(w / 2, h * 88 / 100, Graphics.FONT_XTINY, mTxtHint,
+        dc.drawText(w / 2, mYHint, Graphics.FONT_XTINY, mTxtHint,
             Graphics.TEXT_JUSTIFY_CENTER);
     }
 
@@ -127,50 +147,48 @@ class SettingsView extends AdjustView {
     }
 
     // Label left, m:ss right, with a bar under the part being edited.
-    hidden function drawTimeRow(dc, w, centerY, label, value as Lang.Array<Lang.Number>, part) {
+    hidden function drawTimeRow(dc, centerY, label, value as Lang.Array<Lang.Number>, part) {
         var minutes = value[0].format("%d");
         var seconds = value[1].format("%02d");
-        var font = Graphics.FONT_MEDIUM;
-        var right = w * 91 / 100;
+        var right = Layout.rightAt(dc, centerY, 91);
 
-        var wMinutes = dc.getTextWidthInPixels(minutes, font);
-        var wSep = dc.getTextWidthInPixels(":", font);
-        var wSeconds = dc.getTextWidthInPixels(seconds, font);
+        var wMinutes = dc.getTextWidthInPixels(minutes, ROW_FONT);
+        var wSep = dc.getTextWidthInPixels(":", ROW_FONT);
+        var wSeconds = dc.getTextWidthInPixels(seconds, ROW_FONT);
         var left = right - (wMinutes + wSep + wSeconds);
 
         dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(w * 9 / 100, centerY, font, label,
+        dc.drawText(Layout.leftAt(dc, centerY, 9), centerY, ROW_FONT, label,
             Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
 
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(left, centerY, font, minutes + ":" + seconds,
+        dc.drawText(left, centerY, ROW_FONT, minutes + ":" + seconds,
             Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
 
-        var barY = centerY + dc.getFontHeight(font) / 2 - 1;
+        var barY = centerY + dc.getFontHeight(ROW_FONT) / 2 - 1;
         if (part == PART_MINUTES) {
-            dc.fillRectangle(left, barY, wMinutes, 3);
+            dc.fillRectangle(left, barY, wMinutes, mBar);
         } else if (part == PART_SECONDS) {
-            dc.fillRectangle(left + wMinutes + wSep, barY, wSeconds, 3);
+            dc.fillRectangle(left + wMinutes + wSep, barY, wSeconds, mBar);
         }
     }
 
-    hidden function drawRoundsRow(dc, w, centerY) {
+    hidden function drawRoundsRow(dc, centerY) {
         var value = (mRounds == ROUNDS_ENDLESS) ? mTxtEndless : mRounds.format("%d");
-        var font = Graphics.FONT_MEDIUM;
-        var right = w * 91 / 100;
-        var width = dc.getTextWidthInPixels(value, font);
+        var right = Layout.rightAt(dc, centerY, 91);
+        var width = dc.getTextWidthInPixels(value, ROW_FONT);
 
         dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(w * 9 / 100, centerY, font, mTxtRounds,
+        dc.drawText(Layout.leftAt(dc, centerY, 9), centerY, ROW_FONT, mTxtRounds,
             Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
 
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(right, centerY, font, value,
+        dc.drawText(right, centerY, ROW_FONT, value,
             Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER);
 
         if (mField == 4) {
-            dc.fillRectangle(right - width, centerY + dc.getFontHeight(font) / 2 - 1,
-                width, 3);
+            dc.fillRectangle(right - width, centerY + dc.getFontHeight(ROW_FONT) / 2 - 1,
+                width, mBar);
         }
     }
 }

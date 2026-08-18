@@ -48,9 +48,9 @@ module TimeFormat {
         return candidates[candidates.size() - 1];
     }
 
-    // Largest number font that still fits the screen.
-    function fittingFont(dc, text, w) {
-        return fitFont(dc, text, w - 12, [
+    // Largest number font that fits the given width.
+    function fittingFont(dc, text, maxWidth) {
+        return fitFont(dc, text, maxWidth, [
             Graphics.FONT_NUMBER_HOT,
             Graphics.FONT_NUMBER_MEDIUM,
             Graphics.FONT_NUMBER_MILD
