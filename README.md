@@ -77,6 +77,16 @@ wie zwischen den Aktivitäten der Uhr.
 | ZURÜCK (`esc`) | läuft → Runde · gestoppt → Reset · im Ruhezustand → App verlassen | gestoppt → Reset · im Ruhezustand → App verlassen |
 | HOCH halten (Menü) | ohne Funktion | ohne Funktion |
 
+Unten stehen zwei Hinweiszeilen wie in den Systemansichten der Uhr: im
+Ruhezustand, wohin HOCH und RUNTER führen, und während etwas läuft die Tasten,
+die dann tatsächlich etwas tun.
+
+Die vertikale Aufteilung steht als Konstanten in [MainView.mc](source/MainView.mc)
+und beruht auf im Simulator gemessenen Schrifthöhen: Kopfzeile 19 px, Zeit 59 px
+(`FONT_NUMBER_HOT`), Durchgangszähler bis 47 px (`FONT_NUMBER_MEDIUM`), zwei
+Hinweiszeilen à 19 px. Nebenbei: `FONT_NUMBER_MILD` ist mit 29 px kleiner als
+`FONT_LARGE` mit 32 px — der Name führt in die Irre.
+
 In der Einstellungsansicht verstellen HOCH/RUNTER das fokussierte Feld, START
 springt zum nächsten (Minuten → Sekunden → Runden), ZURÜCK übernimmt und
 schließt. Minuten gehen in Einerschritten, Sekunden in Fünfern, Runden in

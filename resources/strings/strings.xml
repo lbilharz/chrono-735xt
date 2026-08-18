@@ -11,9 +11,12 @@
     <string id="MenuDuration">Duration</string>
     <string id="MenuRounds">Rounds</string>
     <string id="HintField">START = field</string>
-    <string id="HintIdleSw">UP = countdown</string>
-    <string id="HintIdleCd">DOWN = settings</string>
-    <string id="HintRunning">BACK = lap</string>
-    <string id="HintCounting">START = pause</string>
-    <string id="HintPaused">BACK = reset</string>
+    <string id="HintUpCountdown">^ Countdown</string>
+    <string id="HintUpStopwatch">^ Stopwatch</string>
+    <string id="HintDownLaps">v Laps</string>
+    <string id="HintDownSettings">v Settings</string>
+    <string id="HintPause">START = pause</string>
+    <string id="HintResume">START = resume</string>
+    <string id="HintKeyLap">BACK = lap</string>
+    <string id="HintKeyReset">BACK = reset</string>
 </strings>

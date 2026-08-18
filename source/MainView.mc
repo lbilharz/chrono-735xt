@@ -5,6 +5,15 @@ using Toybox.Timer;
 
 const TICK_MS = 100;
 
+// Vertikale Aufteilung auf 180 px, gemessen im Simulator:
+// Kopf 19, Zeit 59 (FONT_NUMBER_HOT), Unterzeile bis 47, zwei Hinweiszeilen
+// a 19 - unten bleiben rund 7 px Luft.
+const Y_HEADER = 1;
+const Y_TIME = 52;
+const Y_SUB = 108;
+const Y_HINT1 = 134;
+const Y_HINT2 = 154;
+
 class MainView extends WatchUi.View {
 
     hidden var mModel;
@@ -17,11 +26,14 @@ class MainView extends WatchUi.View {
     hidden var mTxtCountdown;
     hidden var mTxtLap;
     hidden var mTxtDone;
-    hidden var mHintIdleSw;
-    hidden var mHintIdleCd;
-    hidden var mHintRunning;
-    hidden var mHintCounting;
-    hidden var mHintPaused;
+    hidden var mHintUpCountdown;
+    hidden var mHintUpStopwatch;
+    hidden var mHintDownLaps;
+    hidden var mHintDownSettings;
+    hidden var mHintPause;
+    hidden var mHintResume;
+    hidden var mHintKeyLap;
+    hidden var mHintKeyReset;
 
     function initialize() {
         View.initialize();
@@ -33,11 +45,14 @@ class MainView extends WatchUi.View {
         mTxtCountdown = WatchUi.loadResource(Rez.Strings.ModeCountdown);
         mTxtLap = WatchUi.loadResource(Rez.Strings.LabelLap);
         mTxtDone = WatchUi.loadResource(Rez.Strings.LabelDone);
-        mHintIdleSw = WatchUi.loadResource(Rez.Strings.HintIdleSw);
-        mHintIdleCd = WatchUi.loadResource(Rez.Strings.HintIdleCd);
-        mHintRunning = WatchUi.loadResource(Rez.Strings.HintRunning);
-        mHintCounting = WatchUi.loadResource(Rez.Strings.HintCounting);
-        mHintPaused = WatchUi.loadResource(Rez.Strings.HintPaused);
+        mHintUpCountdown = WatchUi.loadResource(Rez.Strings.HintUpCountdown);
+        mHintUpStopwatch = WatchUi.loadResource(Rez.Strings.HintUpStopwatch);
+        mHintDownLaps = WatchUi.loadResource(Rez.Strings.HintDownLaps);
+        mHintDownSettings = WatchUi.loadResource(Rez.Strings.HintDownSettings);
+        mHintPause = WatchUi.loadResource(Rez.Strings.HintPause);
+        mHintResume = WatchUi.loadResource(Rez.Strings.HintResume);
+        mHintKeyLap = WatchUi.loadResource(Rez.Strings.HintKeyLap);
+        mHintKeyReset = WatchUi.loadResource(Rez.Strings.HintKeyReset);
     }
 
     function onShow() {
@@ -133,28 +148,27 @@ class MainView extends WatchUi.View {
 
     function onUpdate(dc) {
         var w = dc.getWidth();
-        var h = dc.getHeight();
 
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
         dc.clear();
 
-        drawHeader(dc, w, h);
-        drawTime(dc, w, h);
-        drawSubline(dc, w, h);
-        drawHint(dc, w, h);
+        drawHeader(dc, w);
+        drawTime(dc, w);
+        drawSubline(dc, w);
+        drawHints(dc, w);
     }
 
-    hidden function drawHeader(dc, w, h) {
+    hidden function drawHeader(dc, w) {
         var text = (mModel.mode == MODE_STOPWATCH) ? mTxtStopwatch : mTxtCountdown;
         dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(w / 2, h * 5 / 100, Graphics.FONT_TINY, text,
+        dc.drawText(w / 2, Y_HEADER, Graphics.FONT_TINY, text,
             Graphics.TEXT_JUSTIFY_CENTER);
     }
 
-    hidden function drawTime(dc, w, h) {
+    hidden function drawTime(dc, w) {
         var text = TimeFormat.ms(mModel.displayMs());
         dc.setColor(timeColor(), Graphics.COLOR_TRANSPARENT);
-        dc.drawText(w / 2, h * 44 / 100, TimeFormat.fittingFont(dc, text, w),
+        dc.drawText(w / 2, Y_TIME, TimeFormat.fittingFont(dc, text, w),
             text, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
     }
 
@@ -168,22 +182,23 @@ class MainView extends WatchUi.View {
         return Graphics.COLOR_YELLOW;   // pausiert
     }
 
-    hidden function drawSubline(dc, w, h) {
+    hidden function drawSubline(dc, w) {
         var text = null;
         var color = Graphics.COLOR_LT_GRAY;
-        // Der Durchgangszaehler ist kurz genug fuer die grosse Schrift.
-        var candidates = [
-            Graphics.FONT_MEDIUM, Graphics.FONT_SMALL, Graphics.FONT_XTINY
-        ];
+        var candidates = null;
 
         if (mModel.finished) {
             text = mTxtDone;
             color = Graphics.COLOR_RED;
+            candidates = [
+                Graphics.FONT_LARGE, Graphics.FONT_MEDIUM, Graphics.FONT_SMALL
+            ];
         } else if (mModel.mode == MODE_COUNTDOWN) {
+            // Der Durchgangszaehler ist kurz - hier passt die Zahlenschrift.
             text = roundsText();
             color = Graphics.COLOR_WHITE;
             candidates = [
-                Graphics.FONT_LARGE, Graphics.FONT_MEDIUM, Graphics.FONT_SMALL
+                Graphics.FONT_NUMBER_MEDIUM, Graphics.FONT_NUMBER_MILD, Graphics.FONT_LARGE
             ];
         } else {
             var lap = mModel.lastLapMs();
@@ -191,16 +206,18 @@ class MainView extends WatchUi.View {
                 text = mTxtLap
                     + " " + mModel.laps.size().format("%d")
                     + "   " + TimeFormat.ms(lap);
+                candidates = [
+                    Graphics.FONT_MEDIUM, Graphics.FONT_SMALL, Graphics.FONT_XTINY
+                ];
             }
         }
 
         if (text == null) {
             return;
         }
-        var font = TimeFormat.fitFont(dc, text, w - 16, candidates);
         dc.setColor(color, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(w / 2, h * 70 / 100, font, text,
-            Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        dc.drawText(w / 2, Y_SUB, TimeFormat.fitFont(dc, text, w - 16, candidates),
+            text, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
     }
 
     // "2/5" spricht fuer sich - ein Wort davor kostet nur Platz.
@@ -215,17 +232,37 @@ class MainView extends WatchUi.View {
         return null;
     }
 
-    hidden function drawHint(dc, w, h) {
-        var text;
+    // Zwei Zeilen wie in den System-Ansichten der Uhr. Im Ruhezustand steht
+    // dort, wohin HOCH und RUNTER fuehren; laeuft etwas, zeigen sie stattdessen
+    // die Tasten, die dann tatsaechlich etwas tun.
+    hidden function drawHints(dc, w) {
+        var line1;
+        var line2 = null;
+
         if (mModel.running) {
-            text = (mModel.mode == MODE_STOPWATCH) ? mHintRunning : mHintCounting;
+            line1 = mHintPause;
+            if (mModel.mode == MODE_STOPWATCH) {
+                line2 = mHintKeyLap;
+            }
         } else if (mModel.isIdle()) {
-            text = (mModel.mode == MODE_STOPWATCH) ? mHintIdleSw : mHintIdleCd;
+            if (mModel.mode == MODE_STOPWATCH) {
+                line1 = mHintUpCountdown;
+                line2 = mHintDownLaps;
+            } else {
+                line1 = mHintUpStopwatch;
+                line2 = mHintDownSettings;
+            }
         } else {
-            text = mHintPaused;
+            line1 = mHintResume;
+            line2 = mHintKeyReset;
         }
+
         dc.setColor(Graphics.COLOR_DK_GRAY, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(w / 2, h * 85 / 100, Graphics.FONT_TINY, text,
+        dc.drawText(w / 2, Y_HINT1, Graphics.FONT_XTINY, line1,
             Graphics.TEXT_JUSTIFY_CENTER);
+        if (line2 != null) {
+            dc.drawText(w / 2, Y_HINT2, Graphics.FONT_XTINY, line2,
+                Graphics.TEXT_JUSTIFY_CENTER);
+        }
     }
 }
