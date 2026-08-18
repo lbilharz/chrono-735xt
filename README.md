@@ -65,7 +65,10 @@ Things that cost time to find out:
 - No icon font, and no way to draw the system status bar. The hint arrows and
   the play/pause/back glyphs are drawn with `fillPolygon`.
 - Heart rate needs the `Sensor` permission. `Activity.getActivityInfo()` needs
-  none but returns null outside an activity.
+  none but returns null outside an activity. The simulator returns null for both
+  until you feed it data under Simulation > Sensors.
+- The screen is a circle clipped top and bottom, so the corners lie: at the
+  header line only x 30..185 of the 215 is actually visible.
 - `Application.Storage` writes to flash. One write per keypress floods the input
   queue, so settings are saved on close.
 - `FONT_NUMBER_MILD` (29 px) is smaller than `FONT_LARGE` (32 px).

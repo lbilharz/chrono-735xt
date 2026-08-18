@@ -10,13 +10,14 @@ const TICK_MS = 100;
 
 // Vertical layout for 180 px, from font heights measured in the simulator:
 // header 19, time 59, subline up to 47, two hint lines of 19.
-const Y_HEADER = 12;   // line center
-const Y_TIME = 54;
+const Y_HEADER = 16;   // line center
+const Y_TIME = 57;
 const Y_SUB = 110;
 
-// Status row inset. The display is rounded up here, so stay off the edge.
-const STATUS_LEFT = 22;
-const STATUS_RIGHT = 191;
+// The display is a circle clipped top and bottom: at the header line only
+// x 30..185 is visible, so the status row stays well inside that.
+const STATUS_LEFT = 38;
+const STATUS_RIGHT = 177;
 const BATTERY_W = 22;
 const BATTERY_H = 12;
 const HEART_W = 13;
@@ -198,11 +199,9 @@ class MainView extends WatchUi.View {
     // Empty corner while the sensor has no reading.
     hidden function drawHeartRate(dc, left, centerY) {
         var rate = heartRate();
-        if (rate == null) {
-            return;
-        }
 
-        dc.setColor(Graphics.COLOR_RED, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(rate != null ? Graphics.COLOR_RED : Graphics.COLOR_DK_GRAY,
+            Graphics.COLOR_TRANSPARENT);
         dc.fillCircle(left + 4, centerY - 2, 4);
         dc.fillCircle(left + 9, centerY - 2, 4);
         dc.fillPolygon([
@@ -210,7 +209,8 @@ class MainView extends WatchUi.View {
         ]);
 
         dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(left + HEART_W + 4, centerY, Graphics.FONT_XTINY, rate.format("%d"),
+        dc.drawText(left + HEART_W + 3, centerY, Graphics.FONT_XTINY,
+            rate != null ? rate.format("%d") : "--",
             Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
     }
 
