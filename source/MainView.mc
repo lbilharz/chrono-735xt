@@ -43,6 +43,7 @@ class MainView extends WatchUi.View {
     hidden var mSubMaxW;
     hidden var mStatusLeft;
     hidden var mStatusRight;
+    hidden var mHintLeft;
     hidden var mHintRight;
     hidden var mBattW;
     hidden var mBattH;
@@ -130,6 +131,7 @@ class MainView extends WatchUi.View {
         mIconH = hintH / 2;
         mIconGap = hintH / 3;
         // Both hint lines use the lower, narrower edge, so neither shifts.
+        mHintLeft = Layout.left(dc, mYHint2 + hintH / 3);
         mHintRight = Layout.right(dc, mYHint2 + hintH / 3);
     }
 
@@ -398,6 +400,11 @@ class MainView extends WatchUi.View {
             if (second > width) {
                 width = second;
             }
+        }
+        // The time is centred, so on a round screen its left edge can sit
+        // outside the chord down here.
+        if (left < mHintLeft) {
+            left = mHintLeft;
         }
         if (left + width > mHintRight) {
             left = mHintRight - width;

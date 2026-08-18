@@ -1,6 +1,6 @@
 # Chrono
 
-Stopwatch and interval timer for the Garmin Forerunner 735XT.
+Stopwatch and interval timer for the Garmin Forerunner 735XT and 265.
 Connect IQ watch app, built from the command line.
 
 ## Setup
@@ -59,16 +59,18 @@ keeps counting, and still alerts, while another page is showing. Leaving the app
 stops everything: a watch app is killed on exit, and CIQ 2.4 background services
 only wake every five minutes, which is useless for an alarm.
 
-## Notes on the device
+## Notes on the devices
 
-| | |
-|---|---|
-| Connect IQ | 2.4 |
-| Display | 215 × 180, semi-round, MIP, no touch |
-| Colors | 4 bpp, fixed 14-color palette, no alpha |
-| App memory | 131,072 bytes at runtime |
+| | 735XT | 265 |
+|---|---|---|
+| Connect IQ | 2.4 | 5.2 |
+| Display | 215 × 180 semi-round MIP | 416 × 416 round AMOLED |
+| Colors | 4 bpp, 14 fixed, no alpha | 16 bpp |
+| App memory | 131,072 | 786,432 |
+| Buttons | enter, up, down, menu, esc | the same five, plus touch |
 
-Things that cost time to find out:
+The 735XT is the tight one, so it sets the rules. Things that cost time to
+find out there:
 
 - No key events. `onKeyPressed`/`onKeyReleased` fire in the simulator but not on
   the watch, so hold-to-accelerate cannot work. Step sizes are per field instead.
@@ -115,15 +117,17 @@ which is cut off top and bottom before that point, nothing moves.
 ## Other devices
 
 Adding a product to `manifest.xml` is one line, but the device has to be
-installed in the SDK Manager first or the build refuses it. Each launcher icon
-size needs its own `resources-<device>/drawables/`; `tools/make_icon.py` draws
-one at any size.
+installed in the SDK Manager first or the build refuses it - loudly, which is
+what you want. Each launcher icon size needs its own
+`resources-<device>/drawables/`; `tools/make_icon.py` draws one at any size.
 
-Next in line is the Forerunner 265: 416 x 416 round, touch, but the same five
-buttons, so the controls carry over unchanged. Its 60 x 60 icon is already in
-`resources-fr265/`. Worth knowing before adding more: other devices do have
-`TONE_*` and do deliver key events, so the alert and the hold-to-repeat path
-could come back for them alone.
+The 265 needed no code of its own beyond that. Its five buttons are the
+735XT's, so the controls carry over, and the app ignores touch. AMOLED changes
+nothing here either: burn-in protection applies to watch faces, not to apps.
+
+Two things are still 735XT-only by choice, not by accident. Newer devices do
+have `TONE_*`, and they do deliver key events, so an audible alert and
+hold-to-repeat could come back for them alone behind a `has` check.
 
 ## Ideas
 

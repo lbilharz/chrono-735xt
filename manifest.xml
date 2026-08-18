@@ -7,8 +7,9 @@
         minApiLevel="2.4.0"
         name="@Strings.AppName"
         type="watch-app"
-        version="1.9.0">
+        version="1.10.0">
         <iq:products>
+            <iq:product id="fr265"/>
             <iq:product id="fr735xt"/>
         </iq:products>
         <iq:permissions>
