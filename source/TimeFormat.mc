@@ -37,6 +37,9 @@ module TimeFormat {
 
     // Largest font from the list that fits; last entry is the fallback.
     function fitFont(dc, text, maxWidth, candidates as Lang.Array) {
+        if (candidates == null || candidates.size() == 0) {
+            return Graphics.FONT_SMALL;
+        }
         for (var i = 0; i < candidates.size(); i++) {
             if (dc.getTextWidthInPixels(text, candidates[i]) <= maxWidth) {
                 return candidates[i];

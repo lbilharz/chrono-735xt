@@ -296,6 +296,9 @@ class MainView extends WatchUi.View {
                 text = mTxtLap
                     + " " + mModel.laps().size().format("%d")
                     + "   " + TimeFormat.ms(lap);
+                candidates = [
+                    Graphics.FONT_MEDIUM, Graphics.FONT_SMALL, Graphics.FONT_XTINY
+                ];
             }
         }
 
