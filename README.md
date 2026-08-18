@@ -48,6 +48,12 @@ by 5, rounds by 1.
 Rounds: 1 is a plain timer, 2–50 are intervals, 0 runs forever. Two buzzes
 between rounds, three at the end.
 
+Each mode keeps its own state, so paging between them changes the view and
+nothing else. A running timer keeps counting and still alerts while the
+stopwatch page is showing. Leaving the app stops everything: a watch app is
+killed on exit, and CIQ 2.4 background services only wake every five minutes,
+which is useless for an alarm.
+
 ## Notes on the device
 
 | | |

@@ -114,7 +114,7 @@ class MainView extends WatchUi.View {
             WatchUi.pushView(view, new LapsDelegate(view), WatchUi.SLIDE_UP);
             return;
         }
-        if (mModel.running) {
+        if (mModel.running()) {
             return;   // no edits while running
         }
         var view = new SettingsView(mModel);
@@ -123,7 +123,7 @@ class MainView extends WatchUi.View {
 
     // BACK: running -> lap, stopped -> reset, idle -> exit.
     function onBackPressed() {
-        if (mModel.running) {
+        if (mModel.running()) {
             if (mModel.mode == MODE_STOPWATCH) {
                 mModel.addLap();
                 WatchUi.requestUpdate();
@@ -142,7 +142,7 @@ class MainView extends WatchUi.View {
     // ---- Ticker ---------------------------------------------------------
 
     hidden function syncTicker() {
-        if (mModel.running) {
+        if (mModel.anyRunning()) {
             startTicker();
         } else {
             stopTicker();
@@ -164,9 +164,8 @@ class MainView extends WatchUi.View {
     }
 
     function onTick() {
-        if (mModel.poll()) {
-            stopTicker();
-        }
+        mModel.poll();
+        syncTicker();
         WatchUi.requestUpdate();
     }
 
@@ -250,10 +249,10 @@ class MainView extends WatchUi.View {
     }
 
     hidden function timeColor() {
-        if (mModel.finished) {
+        if (mModel.finished()) {
             return Graphics.COLOR_RED;
         }
-        if (mModel.running || mModel.isIdle()) {
+        if (mModel.running() || mModel.isIdle()) {
             return Graphics.COLOR_WHITE;
         }
         return Graphics.COLOR_YELLOW;   // paused
@@ -264,7 +263,7 @@ class MainView extends WatchUi.View {
         var color = Graphics.COLOR_LT_GRAY;
         var candidates = null;
 
-        if (mModel.finished) {
+        if (mModel.finished()) {
             text = mTxtDone;
             color = Graphics.COLOR_RED;
             candidates = [
@@ -281,7 +280,7 @@ class MainView extends WatchUi.View {
             var lap = mModel.lastLapMs();
             if (lap != null) {
                 text = mTxtLap
-                    + " " + mModel.laps.size().format("%d")
+                    + " " + mModel.laps().size().format("%d")
                     + "   " + TimeFormat.ms(lap);
                 candidates = [
                     Graphics.FONT_MEDIUM, Graphics.FONT_SMALL, Graphics.FONT_XTINY
@@ -300,10 +299,10 @@ class MainView extends WatchUi.View {
     // "2/5" speaks for itself. Empty for a single round.
     hidden function roundsText() {
         if (mModel.rounds == ROUNDS_ENDLESS) {
-            return mModel.roundIndex.format("%d");
+            return mModel.roundIndex().format("%d");
         }
         if (mModel.rounds > 1) {
-            return mModel.roundIndex.format("%d") + "/" + mModel.rounds.format("%d");
+            return mModel.roundIndex().format("%d") + "/" + mModel.rounds.format("%d");
         }
         return null;
     }
@@ -316,7 +315,7 @@ class MainView extends WatchUi.View {
         var icon1;
         var icon2 = ICON_NONE;
 
-        if (mModel.running) {
+        if (mModel.running()) {
             icon1 = ICON_PAUSE;
             text1 = mHintPause;
             if (mModel.mode == MODE_STOPWATCH) {
@@ -335,7 +334,7 @@ class MainView extends WatchUi.View {
             }
         } else {
             icon1 = ICON_PLAY;
-            text1 = mModel.finished ? mHintRestart : mHintResume;
+            text1 = mModel.finished() ? mHintRestart : mHintResume;
             icon2 = ICON_BACK;
             text2 = mHintKeyReset;
         }

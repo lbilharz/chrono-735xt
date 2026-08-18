@@ -19,33 +19,29 @@ const MAX_ROUNDS = 50;
 const STORAGE_KEY_DURATION = "countdownMs";
 const STORAGE_KEY_ROUNDS = "countdownRounds";
 
-// Timing reads System.getTimer(); ticks are never summed, so it cannot drift.
-class ChronoModel {
+// One of these per mode, so paging between them keeps both alive.
+class RunState {
 
-    var mode;
     var running;
-    var durationMs;
-    var rounds;         // 0 = endless
-    var roundIndex;     // current round, 1-based
     var finished;
-    var laps as Lang.Array<Lang.Number>;
+    var roundIndex;     // current round, 1-based
+    var laps as Lang.Array<Lang.Number> = [];
 
     hidden var mStartedAt;
     hidden var mAccumulated;
 
     function initialize() {
-        mode = MODE_STOPWATCH;
-        running = false;
-        finished = false;
-        laps = [];
-        roundIndex = 1;
-        mStartedAt = 0;
-        mAccumulated = 0;
-        durationMs = loadDuration();
-        rounds = loadRounds();
+        reset();
     }
 
-    // ---- State ----------------------------------------------------------
+    function reset() {
+        running = false;
+        finished = false;
+        roundIndex = 1;
+        laps = [];
+        mStartedAt = 0;
+        mAccumulated = 0;
+    }
 
     // Elapsed time, pauses excluded.
     function elapsedMs() {
@@ -53,18 +49,6 @@ class ChronoModel {
             return mAccumulated + (System.getTimer() - mStartedAt);
         }
         return mAccumulated;
-    }
-
-    // Counting up, or time left.
-    function displayMs() {
-        if (mode == MODE_COUNTDOWN) {
-            var rest = durationMs - elapsedMs();
-            if (rest < 0) {
-                return 0;
-            }
-            return rest;
-        }
-        return elapsedMs();
     }
 
     function isIdle() {
@@ -84,55 +68,121 @@ class ChronoModel {
         }
     }
 
-    function reset() {
+    function stopAt(elapsed) {
+        mAccumulated = elapsed;
         running = false;
-        finished = false;
-        mStartedAt = 0;
+    }
+
+    function restartWith(overshoot) {
         mAccumulated = 0;
-        roundIndex = 1;
-        laps = [];
+        mStartedAt = System.getTimer() - overshoot;
+    }
+}
+
+// Timing reads System.getTimer(); ticks are never summed, so it cannot drift.
+class ChronoModel {
+
+    var mode;
+    var durationMs;
+    var rounds;         // 0 = endless
+
+    hidden var mStates as Lang.Array;
+
+    function initialize() {
+        mode = MODE_STOPWATCH;
+        mStates = [new RunState(), new RunState()];
+        durationMs = loadDuration();
+        rounds = loadRounds();
     }
 
-    function setMode(newMode) {
-        if (running) {
-            return false;
-        }
-        if (mode != newMode) {
-            reset();
-            mode = newMode;
-        }
-        return true;
+    // ---- State ----------------------------------------------------------
+
+    function state() as RunState {
+        return mStates[mode];
     }
 
+    function running() {
+        return state().running;
+    }
+
+    function finished() {
+        return state().finished;
+    }
+
+    function laps() {
+        return state().laps;
+    }
+
+    function roundIndex() {
+        return state().roundIndex;
+    }
+
+    function isIdle() {
+        return state().isIdle();
+    }
+
+    function elapsedMs() {
+        return state().elapsedMs();
+    }
+
+    // The countdown keeps running while the stopwatch page is showing.
+    function anyRunning() {
+        return mStates[MODE_STOPWATCH].running || mStates[MODE_COUNTDOWN].running;
+    }
+
+    // Counting up, or time left.
+    function displayMs() {
+        if (mode == MODE_COUNTDOWN) {
+            var rest = durationMs - elapsedMs();
+            if (rest < 0) {
+                return 0;
+            }
+            return rest;
+        }
+        return elapsedMs();
+    }
+
+    function startStop() {
+        state().startStop();
+    }
+
+    function reset() {
+        state().reset();
+    }
+
+    // Paging between the modes keeps both states, so this only moves the view.
     function switchMode() {
-        return setMode(mode == MODE_STOPWATCH ? MODE_COUNTDOWN : MODE_STOPWATCH);
+        mode = (mode == MODE_STOPWATCH) ? MODE_COUNTDOWN : MODE_STOPWATCH;
+        return true;
     }
 
     // ---- Laps -----------------------------------------------------------
 
     function addLap() {
-        if (mode != MODE_STOPWATCH || !running) {
+        var current = state();
+        if (mode != MODE_STOPWATCH || !current.running) {
             return;
         }
-        if (laps.size() >= MAX_LAPS) {
-            laps = laps.slice(1, laps.size());
+        if (current.laps.size() >= MAX_LAPS) {
+            current.laps = current.laps.slice(1, current.laps.size());
         }
-        laps.add(elapsedMs());
+        current.laps.add(current.elapsedMs());
     }
 
     // Length of one lap, not the split.
     function lapDurationAt(index) {
-        if (index < 0 || index >= laps.size()) {
+        var all = state().laps;
+        if (index < 0 || index >= all.size()) {
             return null;
         }
         if (index == 0) {
-            return laps[0];
+            return all[0];
         }
-        return laps[index] - laps[index - 1];
+        return all[index] - all[index - 1];
     }
 
     function lastLapMs() {
-        return lapDurationAt(laps.size() - 1);
+        return lapDurationAt(laps().size() - 1);
     }
 
     // ---- Settings -------------------------------------------------------
@@ -160,7 +210,7 @@ class ChronoModel {
             return;
         }
         durationMs = value;
-        finished = false;
+        mStates[MODE_COUNTDOWN].finished = false;
         saveDuration();
     }
 
@@ -176,27 +226,25 @@ class ChronoModel {
 
     // Call per tick. true = countdown finished for good.
     function poll() {
-        if (mode != MODE_COUNTDOWN || !running || finished) {
+        var timer = mStates[MODE_COUNTDOWN] as RunState;
+        if (!timer.running || timer.finished) {
             return false;
         }
-        var elapsed = elapsedMs();
+        var elapsed = timer.elapsedMs();
         if (elapsed < durationMs) {
             return false;
         }
 
-        if (rounds == ROUNDS_ENDLESS || roundIndex < rounds) {
+        if (rounds == ROUNDS_ENDLESS || timer.roundIndex < rounds) {
             // Carry the overshoot so rounds do not accumulate drift.
-            var overshoot = elapsed - durationMs;
-            roundIndex++;
-            mAccumulated = 0;
-            mStartedAt = System.getTimer() - overshoot;
+            timer.roundIndex++;
+            timer.restartWith(elapsed - durationMs);
             vibrate(false);
             return false;
         }
 
-        mAccumulated = durationMs;
-        running = false;
-        finished = true;
+        timer.stopAt(durationMs);
+        timer.finished = true;
         vibrate(true);
         return true;
     }

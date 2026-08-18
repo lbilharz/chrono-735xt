@@ -21,7 +21,7 @@ class LapsView extends WatchUi.View {
     }
 
     function scroll(direction) {
-        var count = mModel.laps.size();
+        var count = mModel.laps().size();
         var next = mOffset + direction;
         if (next < 0 || next > count - LAP_ROWS) {
             return;
@@ -33,7 +33,7 @@ class LapsView extends WatchUi.View {
     function onUpdate(dc) {
         var w = dc.getWidth();
         var h = dc.getHeight();
-        var count = mModel.laps.size();
+        var count = mModel.laps().size();
 
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
         dc.clear();
