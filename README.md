@@ -77,10 +77,16 @@ wie zwischen den Aktivitäten der Uhr.
 | ZURÜCK (`esc`) | läuft → Runde · gestoppt → Reset · im Ruhezustand → App verlassen | gestoppt → Reset · im Ruhezustand → App verlassen |
 | HOCH halten (Menü) | ohne Funktion | ohne Funktion |
 
+Oben stehen Herzfrequenz links und Akku rechts neben dem Modus. Beides ist ohne
+`uses-permission` zugänglich (`Activity.getActivityInfo()`,
+`System.getSystemStats()`), im Store taucht also keine Berechtigung auf. Die
+Herzfrequenz bleibt leer, solange der Sensor keinen Wert liefert.
+
 Unten stehen zwei Hinweiszeilen wie in den Systemansichten der Uhr: Symbol für
 die Taste, dahinter das Wort. Im Ruhezustand steht dort, wohin HOCH und RUNTER
 führen, sonst was START und ZURÜCK gerade tun. Beide Zeilen teilen sich eine
-linke Kante, der Block als Ganzes sitzt mittig.
+linke Kante — und zwar die der großen Zeit, damit der Block bei wechselnder
+Textlänge nicht springt.
 
 Die Symbole (▲ ▼ ▶ ‖ ←) sind mit `fillPolygon`/`fillRectangle` gezeichnet.
 Connect IQ hat **keine Icon-Schrift** und gibt die Systemglyphen nicht an Apps

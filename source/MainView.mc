@@ -2,15 +2,25 @@ using Toybox.WatchUi;
 using Toybox.Graphics;
 using Toybox.Lang;
 using Toybox.Timer;
+using Toybox.System;
+using Toybox.Activity;
 
 const TICK_MS = 100;
 
 // Vertikale Aufteilung auf 180 px, gemessen im Simulator:
 // Kopf 19, Zeit 59 (FONT_NUMBER_HOT), Unterzeile bis 47, zwei Hinweiszeilen
 // a 19 - unten bleiben rund 7 px Luft.
-const Y_HEADER = 1;
-const Y_TIME = 52;
-const Y_SUB = 108;
+const Y_HEADER = 12;   // Mitte der Kopfzeile
+const Y_TIME = 54;
+const Y_SUB = 110;
+
+// Rand fuer die Statuszeile. Oben ist das Display gerundet, deshalb nicht
+// weiter aussen als hier.
+const STATUS_LEFT = 22;
+const STATUS_RIGHT = 193;
+const BATTERY_W = 17;
+const BATTERY_H = 10;
+const BATTERY_LOW = 20;
 const Y_HINT1 = 143;   // Mitte der Zeile, nicht Oberkante
 const Y_HINT2 = 163;
 
@@ -170,24 +180,70 @@ class MainView extends WatchUi.View {
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
         dc.clear();
 
-        drawHeader(dc, w);
-        drawTime(dc, w);
+        drawStatus(dc, w);
+        // Die Hinweise richten sich an der Zeit aus, damit sie beim Wechsel
+        // des Textes nicht hin und her springen.
+        var left = drawTime(dc, w);
         drawSubline(dc, w);
-        drawHints(dc, w);
+        drawHints(dc, w, left);
     }
 
-    hidden function drawHeader(dc, w) {
+    // Kopfzeile: Herzfrequenz links, Modus mittig, Akku rechts.
+    hidden function drawStatus(dc, w) {
         var text = (mModel.mode == MODE_STOPWATCH) ? mTxtStopwatch : mTxtCountdown;
         dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(w / 2, Y_HEADER, Graphics.FONT_TINY, text,
-            Graphics.TEXT_JUSTIFY_CENTER);
+        dc.drawText(w / 2, Y_HEADER, Graphics.FONT_XTINY, text,
+            Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+
+        drawHeartRate(dc, STATUS_LEFT, Y_HEADER);
+        drawBattery(dc, STATUS_RIGHT, Y_HEADER);
     }
 
+    // Ausserhalb einer Aktivitaet liefert die Uhr nur dann einen Wert, wenn der
+    // Sensor gerade misst - sonst bleibt die Ecke leer.
+    hidden function drawHeartRate(dc, left, centerY) {
+        var info = Activity.getActivityInfo();
+        var rate = (info != null) ? info.currentHeartRate : null;
+        if (rate == null) {
+            return;
+        }
+
+        dc.setColor(Graphics.COLOR_RED, Graphics.COLOR_TRANSPARENT);
+        dc.fillCircle(left + 3, centerY - 2, 3);
+        dc.fillCircle(left + 8, centerY - 2, 3);
+        dc.fillPolygon([
+            [left, centerY - 1], [left + 5, centerY + 5], [left + 11, centerY - 1]
+        ]);
+
+        dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(left + 15, centerY, Graphics.FONT_XTINY, rate.format("%d"),
+            Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+    }
+
+    hidden function drawBattery(dc, right, centerY) {
+        var percent = System.getSystemStats().battery;
+        var left = right - BATTERY_W - 2;
+        var top = centerY - BATTERY_H / 2;
+
+        dc.setColor(percent <= BATTERY_LOW ? Graphics.COLOR_RED : Graphics.COLOR_LT_GRAY,
+            Graphics.COLOR_TRANSPARENT);
+        dc.drawRectangle(left, top, BATTERY_W, BATTERY_H);
+        dc.fillRectangle(left + BATTERY_W, centerY - 2, 2, 4);
+
+        var fill = ((BATTERY_W - 4) * percent / 100).toNumber();
+        if (fill > 0) {
+            dc.fillRectangle(left + 2, top + 2, fill, BATTERY_H - 4);
+        }
+    }
+
+    // Liefert die linke Kante der Zeit als Bezug fuer die Hinweiszeilen.
     hidden function drawTime(dc, w) {
         var text = TimeFormat.ms(mModel.displayMs());
+        var font = TimeFormat.fittingFont(dc, text, w);
         dc.setColor(timeColor(), Graphics.COLOR_TRANSPARENT);
-        dc.drawText(w / 2, Y_TIME, TimeFormat.fittingFont(dc, text, w),
-            text, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        dc.drawText(w / 2, Y_TIME, font, text,
+            Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        return (w - dc.getTextWidthInPixels(text, font)) / 2;
     }
 
     hidden function timeColor() {
@@ -253,7 +309,7 @@ class MainView extends WatchUi.View {
     // Zwei Zeilen wie in den System-Ansichten der Uhr: Symbol fuer die Taste,
     // dahinter das Wort. Im Ruhezustand steht dort, wohin HOCH und RUNTER
     // fuehren, sonst was START und ZURUECK gerade tun.
-    hidden function drawHints(dc, w) {
+    hidden function drawHints(dc, w, left) {
         var text1;
         var text2 = null;
         var icon1;
@@ -285,8 +341,7 @@ class MainView extends WatchUi.View {
 
         dc.setColor(Graphics.COLOR_DK_GRAY, Graphics.COLOR_TRANSPARENT);
 
-        // Beide Zeilen an derselben Kante. Der Block als Ganzes bleibt mittig,
-        // damit er auf dem runden Rand nicht anstoesst.
+        // Rechts nicht ueber den Rand laufen lassen, falls ein Wort lang ist.
         var width = lineWidth(dc, text1);
         if (text2 != null) {
             var second = lineWidth(dc, text2);
@@ -294,7 +349,9 @@ class MainView extends WatchUi.View {
                 width = second;
             }
         }
-        var left = (w - width) / 2;
+        if (left + width > w - 10) {
+            left = w - 10 - width;
+        }
 
         drawHintLine(dc, left, Y_HINT1, text1, icon1);
         if (text2 != null) {
