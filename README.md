@@ -77,9 +77,17 @@ wie zwischen den Aktivitäten der Uhr.
 | ZURÜCK (`esc`) | läuft → Runde · gestoppt → Reset · im Ruhezustand → App verlassen | gestoppt → Reset · im Ruhezustand → App verlassen |
 | HOCH halten (Menü) | ohne Funktion | ohne Funktion |
 
-Unten stehen zwei Hinweiszeilen wie in den Systemansichten der Uhr: im
-Ruhezustand, wohin HOCH und RUNTER führen, und während etwas läuft die Tasten,
-die dann tatsächlich etwas tun.
+Unten stehen zwei Hinweiszeilen wie in den Systemansichten der Uhr: Symbol für
+die Taste, dahinter das Wort. Im Ruhezustand steht dort, wohin HOCH und RUNTER
+führen, sonst was START und ZURÜCK gerade tun. Beide Zeilen teilen sich eine
+linke Kante, der Block als Ganzes sitzt mittig.
+
+Die Symbole (▲ ▼ ▶ ‖ ←) sind mit `fillPolygon`/`fillRectangle` gezeichnet.
+Connect IQ hat **keine Icon-Schrift** und gibt die Systemglyphen nicht an Apps
+weiter; `^` und `v` aus der Textschrift sitzen unterschiedlich hoch und wirken
+unterschiedlich groß. Alle Symbole sitzen in derselben 11 × 9-Box, damit die
+Zeilen gleich aussehen. Für ZURÜCK steht ein Linkspfeil statt des gebogenen
+Hakens der Tastenbeschriftung — der ist bei 11 px nicht mehr lesbar.
 
 Die vertikale Aufteilung steht als Konstanten in [MainView.mc](source/MainView.mc)
 und beruht auf im Simulator gemessenen Schrifthöhen: Kopfzeile 19 px, Zeit 59 px

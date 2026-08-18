@@ -11,8 +11,24 @@ const TICK_MS = 100;
 const Y_HEADER = 1;
 const Y_TIME = 52;
 const Y_SUB = 108;
-const Y_HINT1 = 134;
-const Y_HINT2 = 154;
+const Y_HINT1 = 143;   // Mitte der Zeile, nicht Oberkante
+const Y_HINT2 = 163;
+
+// Symbole werden gezeichnet, nicht gesetzt: die API hat keine Icon-Schrift,
+// und Zeichen wie "^" und "v" aus der Textschrift sitzen unterschiedlich hoch
+// und wirken unterschiedlich gross.
+const ICON_W = 11;
+const ICON_H = 9;
+const ICON_GAP = 6;
+
+enum {
+    ICON_NONE,
+    ICON_UP,
+    ICON_DOWN,
+    ICON_PLAY,
+    ICON_PAUSE,
+    ICON_BACK
+}
 
 class MainView extends WatchUi.View {
 
@@ -26,14 +42,15 @@ class MainView extends WatchUi.View {
     hidden var mTxtCountdown;
     hidden var mTxtLap;
     hidden var mTxtDone;
-    hidden var mHintUpCountdown;
-    hidden var mHintUpStopwatch;
-    hidden var mHintDownLaps;
-    hidden var mHintDownSettings;
+    hidden var mHintNavCountdown;
+    hidden var mHintNavStopwatch;
+    hidden var mHintNavLaps;
+    hidden var mHintNavSettings;
     hidden var mHintPause;
     hidden var mHintResume;
     hidden var mHintKeyLap;
     hidden var mHintKeyReset;
+    hidden var mHintRestart;
 
     function initialize() {
         View.initialize();
@@ -45,14 +62,15 @@ class MainView extends WatchUi.View {
         mTxtCountdown = WatchUi.loadResource(Rez.Strings.ModeCountdown);
         mTxtLap = WatchUi.loadResource(Rez.Strings.LabelLap);
         mTxtDone = WatchUi.loadResource(Rez.Strings.LabelDone);
-        mHintUpCountdown = WatchUi.loadResource(Rez.Strings.HintUpCountdown);
-        mHintUpStopwatch = WatchUi.loadResource(Rez.Strings.HintUpStopwatch);
-        mHintDownLaps = WatchUi.loadResource(Rez.Strings.HintDownLaps);
-        mHintDownSettings = WatchUi.loadResource(Rez.Strings.HintDownSettings);
+        mHintNavCountdown = WatchUi.loadResource(Rez.Strings.HintNavCountdown);
+        mHintNavStopwatch = WatchUi.loadResource(Rez.Strings.HintNavStopwatch);
+        mHintNavLaps = WatchUi.loadResource(Rez.Strings.HintNavLaps);
+        mHintNavSettings = WatchUi.loadResource(Rez.Strings.HintNavSettings);
         mHintPause = WatchUi.loadResource(Rez.Strings.HintPause);
         mHintResume = WatchUi.loadResource(Rez.Strings.HintResume);
         mHintKeyLap = WatchUi.loadResource(Rez.Strings.HintKeyLap);
         mHintKeyReset = WatchUi.loadResource(Rez.Strings.HintKeyReset);
+        mHintRestart = WatchUi.loadResource(Rez.Strings.HintRestart);
     }
 
     function onShow() {
@@ -232,37 +250,96 @@ class MainView extends WatchUi.View {
         return null;
     }
 
-    // Zwei Zeilen wie in den System-Ansichten der Uhr. Im Ruhezustand steht
-    // dort, wohin HOCH und RUNTER fuehren; laeuft etwas, zeigen sie stattdessen
-    // die Tasten, die dann tatsaechlich etwas tun.
+    // Zwei Zeilen wie in den System-Ansichten der Uhr: Symbol fuer die Taste,
+    // dahinter das Wort. Im Ruhezustand steht dort, wohin HOCH und RUNTER
+    // fuehren, sonst was START und ZURUECK gerade tun.
     hidden function drawHints(dc, w) {
-        var line1;
-        var line2 = null;
+        var text1;
+        var text2 = null;
+        var icon1;
+        var icon2 = ICON_NONE;
 
         if (mModel.running) {
-            line1 = mHintPause;
+            icon1 = ICON_PAUSE;
+            text1 = mHintPause;
             if (mModel.mode == MODE_STOPWATCH) {
-                line2 = mHintKeyLap;
+                icon2 = ICON_BACK;
+                text2 = mHintKeyLap;
             }
         } else if (mModel.isIdle()) {
+            icon1 = ICON_UP;
+            icon2 = ICON_DOWN;
             if (mModel.mode == MODE_STOPWATCH) {
-                line1 = mHintUpCountdown;
-                line2 = mHintDownLaps;
+                text1 = mHintNavCountdown;
+                text2 = mHintNavLaps;
             } else {
-                line1 = mHintUpStopwatch;
-                line2 = mHintDownSettings;
+                text1 = mHintNavStopwatch;
+                text2 = mHintNavSettings;
             }
         } else {
-            line1 = mHintResume;
-            line2 = mHintKeyReset;
+            icon1 = ICON_PLAY;
+            text1 = mModel.finished ? mHintRestart : mHintResume;
+            icon2 = ICON_BACK;
+            text2 = mHintKeyReset;
         }
 
         dc.setColor(Graphics.COLOR_DK_GRAY, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(w / 2, Y_HINT1, Graphics.FONT_XTINY, line1,
-            Graphics.TEXT_JUSTIFY_CENTER);
-        if (line2 != null) {
-            dc.drawText(w / 2, Y_HINT2, Graphics.FONT_XTINY, line2,
-                Graphics.TEXT_JUSTIFY_CENTER);
+
+        // Beide Zeilen an derselben Kante. Der Block als Ganzes bleibt mittig,
+        // damit er auf dem runden Rand nicht anstoesst.
+        var width = lineWidth(dc, text1);
+        if (text2 != null) {
+            var second = lineWidth(dc, text2);
+            if (second > width) {
+                width = second;
+            }
+        }
+        var left = (w - width) / 2;
+
+        drawHintLine(dc, left, Y_HINT1, text1, icon1);
+        if (text2 != null) {
+            drawHintLine(dc, left, Y_HINT2, text2, icon2);
+        }
+    }
+
+    hidden function lineWidth(dc, text) {
+        return ICON_W + ICON_GAP + dc.getTextWidthInPixels(text, Graphics.FONT_XTINY);
+    }
+
+    hidden function drawHintLine(dc, left, centerY, text, icon) {
+        drawIcon(dc, left, centerY, icon);
+        dc.drawText(left + ICON_W + ICON_GAP, centerY, Graphics.FONT_XTINY, text,
+            Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+    }
+
+    // Alle Symbole sitzen in derselben Box, damit die Zeilen gleich aussehen.
+    hidden function drawIcon(dc, left, centerY, icon) {
+        var half = ICON_H / 2;
+        var right = left + ICON_W;
+        var middle = left + ICON_W / 2;
+
+        if (icon == ICON_UP) {
+            dc.fillPolygon([
+                [left, centerY + half], [middle, centerY - half], [right, centerY + half]
+            ]);
+        } else if (icon == ICON_DOWN) {
+            dc.fillPolygon([
+                [left, centerY - half], [middle, centerY + half], [right, centerY - half]
+            ]);
+        } else if (icon == ICON_PLAY) {
+            dc.fillPolygon([
+                [left + 1, centerY - half], [right - 1, centerY], [left + 1, centerY + half]
+            ]);
+        } else if (icon == ICON_PAUSE) {
+            dc.fillRectangle(left + 1, centerY - half, 3, ICON_H);
+            dc.fillRectangle(left + 7, centerY - half, 3, ICON_H);
+        } else if (icon == ICON_BACK) {
+            // Pfeil nach links: Spitze plus Schaft, bei 11 px lesbarer als der
+            // gebogene Haken der Tastenbeschriftung.
+            dc.fillPolygon([
+                [left, centerY], [left + 5, centerY - half], [left + 5, centerY + half]
+            ]);
+            dc.fillRectangle(left + 5, centerY - 1, ICON_W - 5, 3);
         }
     }
 }
