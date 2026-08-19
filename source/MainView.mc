@@ -71,9 +71,9 @@ class MainView extends WatchUi.View {
     hidden var mHintKeyReset;
     hidden var mHintRestart;
 
-    function initialize() {
+    function initialize(model) {
         View.initialize();
-        mModel = new ChronoModel();
+        mModel = model;
         mTimer = new Timer.Timer();
         mTicking = false;
 
@@ -133,6 +133,11 @@ class MainView extends WatchUi.View {
         // Both hint lines use the lower, narrower edge, so neither shifts.
         mHintLeft = Layout.left(dc, mYHint2 + hintH / 3);
         mHintRight = Layout.right(dc, mYHint2 + hintH / 3);
+    }
+
+    // The widget base view pushes the full view onto the same model.
+    function model() {
+        return mModel;
     }
 
     function onShow() {
@@ -380,10 +385,11 @@ class MainView extends WatchUi.View {
                 text2 = mHintKeyLap;
             }
         } else if (mModel.isIdle()) {
-            icon1 = ICON_UP;
-            icon2 = ICON_DOWN;
-            text1 = nextModeName();
-            text2 = (mModel.mode == MODE_STOPWATCH) ? mHintNavLaps : mHintNavSettings;
+            var idle = idleHints() as Lang.Array;
+            icon1 = idle[0];
+            text1 = idle[1];
+            icon2 = idle[2];
+            text2 = idle[3];
         } else {
             icon1 = ICON_PLAY;
             text1 = mModel.finished() ? mHintRestart : mHintResume;
@@ -414,6 +420,15 @@ class MainView extends WatchUi.View {
         if (text2 != null) {
             drawHintLine(dc, left, mYHint2, text2, icon2);
         }
+    }
+
+    // Where UP and DOWN lead while nothing runs. The widget overrides this:
+    // there the carousel owns both buttons.
+    hidden function idleHints() as Lang.Array {
+        return [
+            ICON_UP, nextModeName(), ICON_DOWN,
+            (mModel.mode == MODE_STOPWATCH) ? mHintNavLaps : mHintNavSettings
+        ];
     }
 
     hidden function nextModeName() {

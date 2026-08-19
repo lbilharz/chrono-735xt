@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<iq:manifest xmlns:iq="http://www.garmin.com/xml/connectiq" version="3">
+    <iq:application
+        entry="ChronoWidget"
+        id="b7c41f28a9e6403d8f12ce77a0451e93"
+        launcherIcon="@Drawables.LauncherIcon"
+        minApiLevel="2.4.0"
+        name="@Strings.AppName"
+        type="widget"
+        version="1.0.0">
+        <iq:products>
+            <iq:product id="fr735xt"/>
+        </iq:products>
+        <iq:permissions/>
+        <iq:languages>
+            <iq:language>deu</iq:language>
+            <iq:language>eng</iq:language>
+        </iq:languages>
+        <iq:barrels/>
+    </iq:application>
+</iq:manifest>

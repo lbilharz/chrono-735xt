@@ -1,7 +1,8 @@
 # Chrono
 
 Stopwatch and interval timer for the Garmin Forerunner 735XT and 265.
-Connect IQ watch app, built from the command line.
+Connect IQ watch app, plus a shortcut widget for the 735XT, built from the
+command line.
 
 ## Setup
 
@@ -19,9 +20,11 @@ from `current-sdk.cfg`, so switching versions in the SDK Manager is enough.
 
 ```bash
 ./build.sh            # -> bin/chrono.prg
+./build.sh --widget   # -> bin/chrono-widget.prg
 ./run.sh              # build + simulator
 ./install.sh          # sideload to a mounted watch
 ./export.sh           # -> bin/chrono.iq for the store
+./export.sh --widget  # -> bin/chrono-widget.iq
 ```
 
 `DEVICE` picks the target for the first three, e.g. `DEVICE=fr265 ./run.sh`.
@@ -92,8 +95,13 @@ cannot drift. Between interval rounds the overshoot carries into the next one.
 ## Layout
 
 ```
+entry-app/
+  ChronoApp.mc      watch-app entry
+entry-widget/
+  ChronoWidget.mc   widget entry
+  WidgetBaseView.mc name, hint, and the store QR
+  WidgetDelegate.mc START -> exitTo
 source/
-  ChronoApp.mc      app entry
   ChronoModel.mc    state: mode, elapsed, laps, duration, rounds, alerts
   MainView.mc       main screen + 100 ms ticker
   MainDelegate.mc   button mapping
@@ -113,6 +121,33 @@ circle - diameter = width, centre in the middle of the image - so one chord
 formula covers both, and a rectangle has no inset. Where the circle leaves a
 row too narrow, `Layout.fitRow` slides it towards the middle; on the 735XT,
 which is cut off top and bottom before that point, nothing moves.
+
+## The widget
+
+A manifest holds exactly one `<iq:application>` - the compiler rejects a second
+- so the widget is a separate target with its own `manifest-widget.xml` and
+`widget.jungle`, and its own store entry. The upload page reads the type out of
+the `.iq`; there is nothing to choose there.
+
+It is a door, not a second stopwatch. START calls `System.exitTo()` on the
+app's manifest id, the system asks for confirmation, and the app takes over.
+That is three button presses from the watch face instead of five through the
+app list.
+
+Everything else the base view could have done, it may not. Measured on the
+device, not assumed: the carousel owns UP, DOWN **and** BACK - a delegate that
+returns `true` from `onBack` still gets torn down - so START and a held UP are
+all that arrive. `onKey` and `onKeyPressed` never fire at all. A widget is also
+killed after a minute without input, which rules out running a countdown there,
+and `Application.Storage` is per app, so a stopwatch in the widget could never
+be the same stopwatch as the app's. A shortcut has none of these problems.
+
+If the app is not installed, `exitTo` throws - `System.isAppInstalled` does not
+exist on this device, so it can only be caught, not asked - and the widget
+shows a QR code to the store page instead of a dead end. The URL is fixed, so
+`tools/make_qr.sh` draws the code at build time; there is no QR encoder on the
+watch and none is needed. 33x33 modules at three pixels each, which is the
+smallest that still scans off this screen.
 
 ## Other devices
 

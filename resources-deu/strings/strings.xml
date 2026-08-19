@@ -28,4 +28,6 @@
     <string id="HintRestart">Neustart</string>
     <string id="HintKeyLap">Runde</string>
     <string id="HintKeyReset">Reset</string>
+    <string id="HintOpenApp">Chrono öffnen</string>
+    <string id="HintAppMissing">Chrono fehlt</string>
 </strings>

@@ -16,7 +16,7 @@ class ChronoApp extends Application.AppBase {
     }
 
     function getInitialView() {
-        var view = new MainView();
+        var view = new MainView(new ChronoModel());
         return [ view, new MainDelegate(view) ];
     }
 }
