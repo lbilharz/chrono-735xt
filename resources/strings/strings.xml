@@ -30,4 +30,12 @@
     <string id="HintKeyReset">Reset</string>
     <string id="HintOpenApp">Open Chrono</string>
     <string id="HintAppMissing">Chrono not installed</string>
+    <string id="ModeAbout">ABOUT</string>
+    <string id="HintNavAbout">About</string>
+    <string id="LabelLicense">MIT</string>
+    <string id="HintNavWidget">Widget</string>
+    <string id="LabelScan">Scan to install</string>
+    <string id="HintStop">Stop</string>
+    <string id="HintHoldApp">Hold: app</string>
+    <string id="HintStart">Start</string>
 </strings>

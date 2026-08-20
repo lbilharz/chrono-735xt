@@ -7,6 +7,9 @@ using Toybox.Activity;
 using Toybox.Sensor;
 
 const TICK_MS = 100;
+
+// Kept in step with manifest.xml by hand: the API cannot read it back.
+const APP_VERSION = "1.10.0";
 const BATTERY_LOW = 20;
 
 // A line is only usable where this much of the width is on screen.
@@ -56,6 +59,11 @@ class MainView extends WatchUi.View {
     hidden var mTxtChrono;
     hidden var mTxtTimer;
     hidden var mTxtInterval;
+    hidden var mTxtAbout;
+    hidden var mTxtName;
+    hidden var mTxtLicense;
+    hidden var mHintNavAbout;
+    hidden var mHintNavWidget;
     hidden var mTxtLap;
     hidden var mTxtWork;
     hidden var mTxtRest;
@@ -80,6 +88,11 @@ class MainView extends WatchUi.View {
         mTxtChrono = WatchUi.loadResource(Rez.Strings.ModeStopwatch);
         mTxtTimer = WatchUi.loadResource(Rez.Strings.ModeTimer);
         mTxtInterval = WatchUi.loadResource(Rez.Strings.ModeInterval);
+        mTxtAbout = WatchUi.loadResource(Rez.Strings.ModeAbout);
+        mTxtName = WatchUi.loadResource(Rez.Strings.AppName);
+        mTxtLicense = WatchUi.loadResource(Rez.Strings.LabelLicense);
+        mHintNavAbout = WatchUi.loadResource(Rez.Strings.HintNavAbout);
+        mHintNavWidget = WatchUi.loadResource(Rez.Strings.HintNavWidget);
         mTxtLap = WatchUi.loadResource(Rez.Strings.LabelLap);
         mTxtWork = WatchUi.loadResource(Rez.Strings.LabelWork);
         mTxtRest = WatchUi.loadResource(Rez.Strings.LabelRest);
@@ -152,6 +165,9 @@ class MainView extends WatchUi.View {
     // ---- Input (from the delegate) ---------------------------------------
 
     function onStartStop() {
+        if (mModel.mode == MODE_ABOUT) {
+            return;
+        }
         mModel.startStop();
         syncTicker();
         WatchUi.requestUpdate();
@@ -167,6 +183,10 @@ class MainView extends WatchUi.View {
 
     // DOWN: whatever fits the mode - laps here, settings there.
     function onOpenDetail() {
+        if (mModel.mode == MODE_ABOUT) {
+            openAbout();
+            return;
+        }
         if (mModel.mode == MODE_STOPWATCH) {
             var view = new LapsView(mModel);
             WatchUi.pushView(view, new LapsDelegate(view), WatchUi.SLIDE_UP);
@@ -177,6 +197,11 @@ class MainView extends WatchUi.View {
         }
         var view = new SettingsView(mModel);
         WatchUi.pushView(view, new AdjustDelegate(view), WatchUi.SLIDE_UP);
+    }
+
+    // What DOWN offers on the About page. Only the app fills this in; the
+    // widget never reaches that page, since the carousel keeps UP.
+    hidden function openAbout() {
     }
 
     // BACK: running -> lap, stopped -> reset, idle -> exit.
@@ -234,6 +259,11 @@ class MainView extends WatchUi.View {
         dc.clear();
 
         drawStatus(dc);
+        if (mModel.mode == MODE_ABOUT) {
+            drawAbout(dc);
+            drawHints(dc, mHintLeft);
+            return;
+        }
         // Hints align to the time so they stay put when the text changes.
         var left = drawTime(dc);
         drawSubline(dc);
@@ -254,7 +284,22 @@ class MainView extends WatchUi.View {
         if (mode == MODE_STOPWATCH) {
             return mTxtChrono;
         }
-        return (mode == MODE_TIMER) ? mTxtTimer : mTxtInterval;
+        if (mode == MODE_TIMER) {
+            return mTxtTimer;
+        }
+        return (mode == MODE_INTERVAL) ? mTxtInterval : mTxtAbout;
+    }
+
+    // Name and version where the clock usually sits.
+    hidden function drawAbout(dc) {
+        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(mW / 2, mYTime, Graphics.FONT_MEDIUM, mTxtName,
+            Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+
+        dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(mW / 2, mYSub, Graphics.FONT_XTINY,
+            APP_VERSION + "   " + mTxtLicense,
+            Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
     }
 
     // Grey heart while the sensor has no reading.
@@ -425,6 +470,9 @@ class MainView extends WatchUi.View {
     // Where UP and DOWN lead while nothing runs. The widget overrides this:
     // there the carousel owns both buttons.
     hidden function idleHints() as Lang.Array {
+        if (mModel.mode == MODE_ABOUT) {
+            return [ ICON_UP, nextModeName(), ICON_DOWN, mHintNavWidget ];
+        }
         return [
             ICON_UP, nextModeName(), ICON_DOWN,
             (mModel.mode == MODE_STOPWATCH) ? mHintNavLaps : mHintNavSettings
@@ -436,7 +484,10 @@ class MainView extends WatchUi.View {
         if (next == MODE_STOPWATCH) {
             return mHintNavChrono;
         }
-        return (next == MODE_TIMER) ? mHintNavTimer : mHintNavInterval;
+        if (next == MODE_TIMER) {
+            return mHintNavTimer;
+        }
+        return (next == MODE_INTERVAL) ? mHintNavInterval : mHintNavAbout;
     }
 
     hidden function lineWidth(dc, text) {

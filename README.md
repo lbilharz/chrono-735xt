@@ -1,8 +1,8 @@
 # Chrono
 
 Stopwatch and interval timer for the Garmin Forerunner 735XT and 265.
-Connect IQ watch app, plus a shortcut widget for the 735XT, built from the
-command line.
+Connect IQ watch app, plus a stopwatch widget for the 735XT that hands its run
+to the app, built from the command line.
 
 ## Setup
 
@@ -40,15 +40,27 @@ app's dashboard link on your phone, install from the Connect IQ app.
 
 ## Controls
 
-Three pages, cycled with UP: **Chrono** counts up with laps, **Timer** counts
-one duration down, **Interval** alternates work and rest for a number of rounds.
+Four pages, cycled with UP: **Chrono** counts up with laps, **Timer** counts
+one duration down, **Interval** alternates work and rest for a number of
+rounds, and **About** carries the version and a code for the widget.
 
-| Button | Chrono | Timer | Interval |
-|---|---|---|---|
-| START | start / pause / resume | ← | ← |
-| UP | → Timer | → Interval | → Chrono |
-| DOWN | lap list | settings | settings |
-| BACK | lap · reset · exit | reset · exit | reset · exit |
+| Button | Chrono | Timer | Interval | About |
+|---|---|---|---|---|
+| START | start / pause / resume | ← | ← | - |
+| UP | → Timer | → Interval | → About | → Chrono |
+| DOWN | lap list | settings | settings | widget code |
+| BACK | lap · reset · exit | reset · exit | reset · exit | exit |
+
+The widget is the stopwatch alone, two presses from the watch face. START
+cycles start, stop, start over - a pause you can resume needs a second button,
+and that is what the app is for. Holding UP hands the running clock to the app
+and follows it there.
+
+| Button | Widget |
+|---|---|
+| START | start · stop · start over |
+| UP held | → app, carrying the run |
+| UP · DOWN · BACK | the carousel's, never ours |
 
 In settings, UP/DOWN change the focused field and START moves to the next one,
 minutes and seconds separately. BACK saves and closes. Minutes step by 1,
@@ -88,6 +100,9 @@ find out there:
 - `Application.Storage` writes to flash. One write per keypress floods the input
   queue, so settings are saved on close.
 - `FONT_NUMBER_MILD` (29 px) is smaller than `FONT_LARGE` (32 px).
+- Intent arguments must be a `Dictionary`. Passing `null` raises "Expected
+  Dictionary" here, though the documentation calls null allowed - and a blanket
+  `catch` will happily report that as "app not installed".
 
 Timing runs against `System.getTimer()` and never sums ticks, so the display
 cannot drift. Between interval rounds the overshoot carries into the next one.
@@ -96,11 +111,13 @@ cannot drift. Between interval rounds the overshoot carries into the next one.
 
 ```
 entry-app/
-  ChronoApp.mc      watch-app entry
+  ChronoApp.mc      watch-app entry, accepts a handed-over run
+  AppMainView.mc    main view plus the About detail
+  QrView.mc         the widget's store code
 entry-widget/
-  ChronoWidget.mc   widget entry
-  WidgetBaseView.mc name, hint, and the store QR
-  WidgetDelegate.mc START -> exitTo
+  ChronoWidget.mc   widget entry, hand-over bookkeeping
+  WidgetBaseView.mc the stopwatch, with two hints and the store QR
+  WidgetDelegate.mc START runs it, held UP hands it over
 source/
   ChronoModel.mc    state: mode, elapsed, laps, duration, rounds, alerts
   MainView.mc       main screen + 100 ms ticker
@@ -112,6 +129,7 @@ source/
   Layout.mc         screen geometry
 tools/
   make_icon.py      launcher icon at any size
+  make_qr.sh        both store codes
 ```
 
 Nothing is positioned in fixed pixels. Each view stacks its rows from the
@@ -127,20 +145,34 @@ which is cut off top and bottom before that point, nothing moves.
 A manifest holds exactly one `<iq:application>` - the compiler rejects a second
 - so the widget is a separate target with its own `manifest-widget.xml` and
 `widget.jungle`, and its own store entry. The upload page reads the type out of
-the `.iq`; there is nothing to choose there.
+the `.iq`; there is nothing to choose there. Both targets share `source/`; only
+the entry point differs.
 
-It is a door, not a second stopwatch. START calls `System.exitTo()` on the
-app's manifest id, the system asks for confirmation, and the app takes over.
-That is three button presses from the watch face instead of five through the
-app list.
+What a widget base view gets is two inputs, measured on the device rather than
+assumed: START, and UP held. UP, DOWN and BACK belong to the carousel, and
+returning `true` from `onBack` does not keep the widget alive. `onKey` and
+`onKeyPressed` never fire at all. So START runs the clock, and the hold is the
+way out - spending START on anything else would defeat the point of a widget.
 
-Everything else the base view could have done, it may not. Measured on the
-device, not assumed: the carousel owns UP, DOWN **and** BACK - a delegate that
-returns `true` from `onBack` still gets torn down - so START and a held UP are
-all that arrive. `onKey` and `onKeyPressed` never fire at all. A widget is also
-killed after a minute without input, which rules out running a countdown there,
-and `Application.Storage` is per app, so a stopwatch in the widget could never
-be the same stopwatch as the app's. A shortcut has none of these problems.
+A widget is torn down after a minute without input, which is why the run is
+written to storage on every change and rebuilt on the next launch.
+`System.getTimer()` counts from boot rather than from app start, so this is
+exact: 37303 ms stored, 37303 ms restored across a kill. A countdown cannot be
+carried the same way - while the widget is dead nothing vibrates, so its alarm
+would simply not happen - which is why the widget is the stopwatch alone.
+
+Holding UP calls `System.exitTo()` with the run in the intent's dictionary,
+where it arrives in the app's `onStart(state)`. The same boot-based clock makes
+the hand-over seamless. `Application.Storage` is per app, so this is the only
+channel there is, and it runs one way: the app can never tell the widget
+anything back. The widget therefore gives its run away rather than keep a copy
+that would go stale.
+
+Whether the user confirmed the jump is not observable - on "yes" the widget is
+torn down, on "no" it just keeps running - so a hand-over is recognised by an
+`onStop()` within `HANDOVER_WINDOW_MS` of the call. That is a heuristic. It
+errs towards keeping the run, because a lost measurement annoys more than a
+stale number.
 
 If the app is not installed, `exitTo` throws - `System.isAppInstalled` does not
 exist on this device, so it can only be caught, not asked - and the widget
@@ -148,6 +180,33 @@ shows a QR code to the store page instead of a dead end. The URL is fixed, so
 `tools/make_qr.sh` draws the code at build time; there is no QR encoder on the
 watch and none is needed. 33x33 modules at three pixels each, which is the
 smallest that still scans off this screen.
+
+The app points back the same way: About > DOWN shows a code for the widget's
+store page. Each variant only carries its own code, through `app-res/` and
+`widget-res/` in the two jungles, and `MainView` reaches it through an
+`openAbout()` hook that only the app fills in. The bitmap costs 7264 bytes and
+is loaded only while its page is open - measured at 37696 of 126792 bytes with
+the whole stack live.
+
+About is a fourth entry in the mode cycle with a run state that stays idle
+forever. That sounds wasteful and saves every special case: `poll()` only ever
+touches the timer and the interval, `anyRunning()` finds nothing there, and
+`targetMs()` returns zero. Only START and DOWN needed a guard.
+
+`APP_VERSION` in `MainView.mc` is kept in step with the manifest by hand; the
+API cannot read it back.
+
+### What a widget may not do
+
+The manifest validator is the authority, and it rejects five permissions for
+app type `widget`: `Fit`, `FitContributor`, `ActivityControl`,
+`PersistedLocations` and `Notifications`. So a widget cannot record an
+activity - `ActivityRecording` needs `Fit` - nor write anything else into the
+fitness record. It may still write plenty: storage, properties, vibration and
+backlight, web requests, background events. And it may *read* the activity
+world without any permission at all, including `Activity.Info.timerState`
+(off 0, paused 2, on 3), which is how a widget can tell that a real activity
+is recording.
 
 ## Other devices
 

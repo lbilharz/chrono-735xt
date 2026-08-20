@@ -6,9 +6,10 @@ using Toybox.Lang;
 enum {
     MODE_STOPWATCH,
     MODE_TIMER,
-    MODE_INTERVAL
+    MODE_INTERVAL,
+    MODE_ABOUT          // a page, not a clock: its state stays idle forever
 }
-const MODE_COUNT = 3;
+const MODE_COUNT = 4;
 
 enum {
     PHASE_WORK,
@@ -29,6 +30,19 @@ const STORAGE_KEY_TIMER = "countdownMs";
 const STORAGE_KEY_WORK = "workMs";
 const STORAGE_KEY_REST = "restMs";
 const STORAGE_KEY_ROUNDS = "countdownRounds";
+
+// The widget is killed after a minute of no input, so its run is written down
+// and rebuilt on the next launch. getTimer() counts from boot, not from app
+// start, which is what makes that exact.
+const STORAGE_KEY_RUN_ON = "runOn";
+const STORAGE_KEY_RUN_ACC = "runAcc";
+const STORAGE_KEY_RUN_AT = "runAt";
+const STORAGE_KEY_RUN_LAPS = "runLaps";
+
+// Keys of the dictionary handed to the app by System.exitTo().
+const HANDOVER_AT = "at";
+const HANDOVER_ACC = "acc";
+const HANDOVER_ON = "on";
 
 // One of these per mode, so paging between them keeps all three alive.
 class RunState {
@@ -86,6 +100,22 @@ class RunState {
         running = false;
     }
 
+    // Pick a run up where it was left, from stored or handed-over raw values.
+    function resume(accumulated, startedAt, isRunning) {
+        mAccumulated = accumulated;
+        mStartedAt = startedAt;
+        running = isRunning;
+        finished = false;
+    }
+
+    function rawAccumulated() {
+        return mAccumulated;
+    }
+
+    function rawStartedAt() {
+        return mStartedAt;
+    }
+
     // Carry the overshoot so phases do not accumulate drift.
     function restartWith(overshoot) {
         mAccumulated = 0;
@@ -106,7 +136,7 @@ class ChronoModel {
 
     function initialize() {
         mode = MODE_STOPWATCH;
-        mStates = [new RunState(), new RunState(), new RunState()];
+        mStates = [new RunState(), new RunState(), new RunState(), new RunState()];
         timerMs = loadDuration(STORAGE_KEY_TIMER, DEFAULT_TIMER_MS);
         workMs = loadDuration(STORAGE_KEY_WORK, DEFAULT_WORK_MS);
         restMs = loadDuration(STORAGE_KEY_REST, DEFAULT_REST_MS);
@@ -349,6 +379,78 @@ class ChronoModel {
                 new Attention.VibeProfile(100, 250)
             ]);
         }
+    }
+
+    // ---- Carrying a run across a restart --------------------------------
+
+    // Only the stopwatch. A countdown cannot be carried this way: while the
+    // widget is dead nothing vibrates, so its alarm would not happen at all.
+    function saveRun() {
+        var run = mStates[MODE_STOPWATCH] as RunState;
+        save(STORAGE_KEY_RUN_ON, run.running);
+        save(STORAGE_KEY_RUN_ACC, run.rawAccumulated());
+        save(STORAGE_KEY_RUN_AT, run.rawStartedAt());
+        save(STORAGE_KEY_RUN_LAPS, run.laps);
+    }
+
+    function restoreRun() {
+        if (!(Application has :Storage)) {
+            return;
+        }
+        var accumulated = Application.Storage.getValue(STORAGE_KEY_RUN_ACC);
+        if (accumulated == null) {
+            return;
+        }
+        var run = mStates[MODE_STOPWATCH] as RunState;
+        var laps = Application.Storage.getValue(STORAGE_KEY_RUN_LAPS);
+        if (laps != null) {
+            run.laps = laps;
+        }
+        adopt(run, accumulated, Application.Storage.getValue(STORAGE_KEY_RUN_AT),
+            Application.Storage.getValue(STORAGE_KEY_RUN_ON));
+    }
+
+    // What the widget hands over, as a dictionary for System.exitTo().
+    function handover() {
+        var run = mStates[MODE_STOPWATCH] as RunState;
+        return {
+            HANDOVER_AT => run.rawStartedAt(),
+            HANDOVER_ACC => run.rawAccumulated(),
+            HANDOVER_ON => run.running
+        };
+    }
+
+    // The other end: whatever arrived in AppBase.onStart().
+    function acceptHandover(state) {
+        if (state == null || !(state instanceof Lang.Dictionary)) {
+            return false;
+        }
+        var accumulated = state.get(HANDOVER_ACC);
+        if (accumulated == null) {
+            return false;
+        }
+        mode = MODE_STOPWATCH;
+        adopt(mStates[MODE_STOPWATCH] as RunState, accumulated,
+            state.get(HANDOVER_AT), state.get(HANDOVER_ON));
+        return true;
+    }
+
+    // A negative delta means the watch rebooted or the timer rolled over while
+    // we were gone. Then the elapsed time is a guess, so keep what is known and
+    // stay stopped rather than invent a number.
+    hidden function adopt(run, accumulated, startedAt, wasRunning) {
+        if (wasRunning == null || !wasRunning || startedAt == null
+                || System.getTimer() - startedAt < 0) {
+            run.stopAt(accumulated);
+            return;
+        }
+        run.resume(accumulated, startedAt, true);
+    }
+
+    // Nothing to hand over twice: the app owns the run now.
+    function clearRun() {
+        mStates[MODE_STOPWATCH].reset();
+        saveRun();
     }
 
     // ---- Storage --------------------------------------------------------

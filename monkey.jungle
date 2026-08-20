@@ -1,2 +1,3 @@
 project.manifest = manifest.xml
 base.sourcePath = source;entry-app
+base.resourcePath = resources;app-res

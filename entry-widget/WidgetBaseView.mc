@@ -1,30 +1,39 @@
 using Toybox.WatchUi;
 using Toybox.Graphics;
+using Toybox.Lang;
 
-// The widget is a door, not a second stopwatch. The carousel leaves the base
-// view one usable button, so it spends it on the thing the widget exists for:
-// opening the app. No clock here on purpose - a second, separate stopwatch
-// would only compete with the real one, since app storage is not shared.
-class WidgetBaseView extends WatchUi.View {
+// The stopwatch itself, in the carousel. Two presses from the watch face and
+// it runs - which is the whole point, and why START is not spent on anything
+// else. The carousel owns UP, DOWN and BACK here, so a held UP is the only way
+// deeper, and it leads into the app.
+class WidgetBaseView extends MainView {
 
-    hidden var mTxtName;
-    hidden var mTxtOpen;
-    hidden var mTxtMissing;
-    hidden var mFailed;
+    hidden var mTxtStart;
+    hidden var mTxtStop;
+    hidden var mTxtHold;
     hidden var mQr;
+    hidden var mDetail;
 
-    function initialize() {
-        View.initialize();
-        mFailed = false;
-        mTxtName = WatchUi.loadResource(Rez.Strings.AppName);
-        mTxtOpen = WatchUi.loadResource(Rez.Strings.HintOpenApp);
-        mTxtMissing = WatchUi.loadResource(Rez.Strings.HintAppMissing);
+    function initialize(model) {
+        MainView.initialize(model);
+        mTxtStart = WatchUi.loadResource(Rez.Strings.HintStart);
+        mTxtStop = WatchUi.loadResource(Rez.Strings.HintStop);
+        mTxtHold = WatchUi.loadResource(Rez.Strings.HintHoldApp);
     }
 
-    // Loaded only when it is actually needed, so the happy path never pays
-    // for the bitmap.
-    function showMissing() {
-        mFailed = true;
+    // One button, so one cycle: start, stop, start over. A pause that could be
+    // resumed needs a second button, and that is what the app is for.
+    function onStartStop() {
+        if (!mModel.running() && !mModel.isIdle()) {
+            mModel.reset();
+        }
+        MainView.onStartStop();
+        mModel.saveRun();
+    }
+
+    // The app is missing: point at the store rather than fail silently.
+    function showMissing(detail) {
+        mDetail = detail;
         if (mQr == null) {
             mQr = WatchUi.loadResource(Rez.Drawables.StoreQr);
         }
@@ -32,57 +41,51 @@ class WidgetBaseView extends WatchUi.View {
     }
 
     function onUpdate(dc) {
-        var w = dc.getWidth();
-        var h = dc.getHeight();
-
-        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
-        dc.clear();
-
-        if (mFailed && mQr != null) {
-            drawStoreCode(dc, w, h);
+        if (mQr != null) {
+            drawStoreCode(dc);
             return;
         }
-
-        // One screen, one device: no font fitting needed, so this file pulls
-        // in nothing from the app.
-        var nameY = h * 42 / 100;
-        dc.drawText(w / 2, nameY, Graphics.FONT_LARGE, mTxtName,
-            Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
-
-        drawHint(dc, w, h * 68 / 100);
+        MainView.onUpdate(dc);
     }
 
-    // The app is missing, so point at the store instead of just saying so.
-    // Scanning beats reading a URL off a 215 px screen.
-    hidden function drawStoreCode(dc, w, h) {
-        var size = mQr.getWidth();
-        dc.drawBitmap((w - size) / 2, h * 13 / 100, mQr);
-
+    hidden function drawStoreCode(dc) {
+        var w = dc.getWidth();
+        var h = dc.getHeight();
+        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
+        dc.clear();
+        dc.drawBitmap((w - mQr.getWidth()) / 2, h * 13 / 100, mQr);
+        var note = (mDetail != null && !mDetail.equals("")) ? mDetail
+            : WatchUi.loadResource(Rez.Strings.HintAppMissing);
         dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(w / 2, h * 89 / 100, Graphics.FONT_XTINY, mTxtMissing,
+        dc.drawText(w / 2, h * 89 / 100, Graphics.FONT_XTINY, note,
             Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
     }
 
-    // Play glyph plus the word, centred as one block.
-    hidden function drawHint(dc, w, centerY) {
-        var text = mFailed ? mTxtMissing : mTxtOpen;
-        var font = Graphics.FONT_XTINY;
-        var iconW = dc.getFontHeight(font) / 2 + 2;
-        var half = dc.getFontHeight(font) / 4;
-        var gap = dc.getFontHeight(font) / 3;
-        var total = iconW + gap + dc.getTextWidthInPixels(text, font);
-        var left = (w - total) / 2;
-
-        dc.setColor(mFailed ? Graphics.COLOR_RED : Graphics.COLOR_LT_GRAY,
-            Graphics.COLOR_TRANSPARENT);
-        if (!mFailed) {
-            dc.fillPolygon([
-                [left, centerY - half],
-                [left + iconW, centerY],
-                [left, centerY + half]
-            ]);
+    // START on the first line, the way into the app on the second. Never a
+    // lap or a reset: those buttons are not ours here.
+    function drawHints(dc, left) {
+        var icon = ICON_PLAY;
+        var text = mTxtStart;
+        if (mModel.running()) {
+            icon = ICON_PAUSE;
+            text = mTxtStop;
+        } else if (!mModel.isIdle()) {
+            text = mHintRestart;
         }
-        dc.drawText(left + iconW + gap, centerY, font, text,
-            Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+
+        dc.setColor(Graphics.COLOR_DK_GRAY, Graphics.COLOR_TRANSPARENT);
+        var width = lineWidth(dc, text);
+        var second = lineWidth(dc, mTxtHold);
+        if (second > width) {
+            width = second;
+        }
+        if (left < mHintLeft) {
+            left = mHintLeft;
+        }
+        if (left + width > mHintRight) {
+            left = mHintRight - width;
+        }
+        drawHintLine(dc, left, mYHint1, text, icon);
+        drawHintLine(dc, left, mYHint2, mTxtHold, ICON_UP);
     }
 }
