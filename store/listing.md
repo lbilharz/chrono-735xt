@@ -112,7 +112,7 @@ all.
 **What's new — 1.2.0**
 
 - Noticeably faster, both coming into view and on the button
-- Says CHRONO / WIDGET, so the widget and the app can't be mixed up
+- Says CHRONO / Widget, so the widget and the app can't be mixed up
 - Asks for no permissions at all now; the heart rate display is gone
 
 ---
@@ -145,7 +145,7 @@ Berechtigungen.
 **Was ist neu — 1.2.0**
 
 - Spürbar schneller, beim Hineinblättern wie auf der Taste
-- Zeigt CHRONO / WIDGET, damit Widget und App nicht zu verwechseln sind
+- Zeigt CHRONO / Widget, damit Widget und App nicht zu verwechseln sind
 - Verlangt überhaupt keine Berechtigungen mehr; die Pulsanzeige ist entfallen
 
 ---
