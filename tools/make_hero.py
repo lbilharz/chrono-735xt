@@ -122,6 +122,6 @@ if __name__ == "__main__":
          "docs/hero-widget.png")
 
     hero("docs/screen-chrono.png",
-         "CHRONO", "One button", "between them.",
+         "CHRONO", "Three timers,", "one button.",
          "Stopwatch   ·   Countdown   ·   Intervals",
          "docs/hero-app.png")
