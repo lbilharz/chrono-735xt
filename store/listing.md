@@ -99,11 +99,13 @@ zum Installieren.
 
 ---
 
-# Widget — 1.2.0 (im Store steht 1.0.2)
+# Widget — 1.2.0 (im Store als 0.8 veröffentlicht)
 
-Nur Forerunner 735XT. Verlangt keine Berechtigungen. **Das ist der Eintrag, der
-ein Update braucht:** im Store liegt noch der Launcher, der nur die App
-öffnete. Seitdem ist das Widget eine eigene Stoppuhr geworden.
+Nur Forerunner 735XT. Veröffentlicht am 20. August 2026, seitdem unverändert.
+Der Store-Stand ist bereits die Stoppuhr mit Übergabe, aber die langsame: sie
+erbte die ganze App, verlangte die Sensor-Berechtigung für den Puls und
+brauchte auf der Uhr drei Sekunden vom Knopf bis zum Bild. Das Update bringt
+Tempo, den eigenen Titel und den Verzicht auf jede Berechtigung.
 
 ## English
 
@@ -137,9 +139,9 @@ Asks for no permissions at all.
 
 **What's new — 1.2.0**
 
-- The widget is a stopwatch now, not a shortcut
-- Faster into view and faster on the button
-- A clearer title, so the widget and the app can't be mixed up
+- Noticeably faster, both coming into view and on the button
+- Says CHRONO / WIDGET, so the widget and the app can't be mixed up
+- Asks for no permissions at all now; the heart rate display is gone
 
 ---
 
@@ -175,9 +177,9 @@ Verlangt überhaupt keine Berechtigungen.
 
 **Was ist neu — 1.2.0**
 
-- Das Widget ist jetzt eine Stoppuhr, keine Abkürzung mehr
-- Schneller im Bild und schneller auf der Taste
-- Ein klarerer Titel, damit Widget und App nicht zu verwechseln sind
+- Spürbar schneller, beim Hineinblättern wie auf der Taste
+- Zeigt CHRONO / WIDGET, damit Widget und App nicht zu verwechseln sind
+- Verlangt überhaupt keine Berechtigungen mehr; die Pulsanzeige ist entfallen
 
 ---
 
