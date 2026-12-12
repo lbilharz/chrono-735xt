@@ -6,7 +6,14 @@ teilen können: die App (alle Geräte) und das Widget (nur 735XT).
 
 ---
 
-# App — 1.10.0
+# App — 1.10.0 (im Store als 0.9 veröffentlicht)
+
+Der veröffentlichte Stand entspricht funktional dem Repository: die 265, die
+Interval-Seite, die Infoseite und der Code fürs Widget waren im August schon
+drin. Seitdem hat sich an der App nichts geändert, was man sieht. Es gibt also
+nichts hochzuladen; der Text unten ist der laufende Store-Text, kein Entwurf
+für eine neue Version. Die Zahlen gehen auseinander, weil das Versionsfeld im
+Upload-Formular Freitext ist und nicht aus der `.iq` gelesen wird.
 
 ## English
 
@@ -46,12 +53,6 @@ For the Forerunner 735XT and 265. Every alert is vibration.
 
 On the 735XT there is also a widget, so the stopwatch is two presses from the
 watch face instead of five. The app's info page carries a code to install it.
-
-**What's new — 1.10.0**
-
-- The Forerunner 265 is supported
-- A companion widget for the 735XT, and an info page with a code to install it
-- Every screen is laid out from the display it is on, not from fixed pixels
 
 ---
 
@@ -96,18 +97,13 @@ Auf der 735XT gibt es zusätzlich ein Widget, damit die Stoppuhr zwei Tastendrü
 vom Zifferblatt entfernt ist statt fünf. Die Infoseite der App zeigt einen Code
 zum Installieren.
 
-**Was ist neu — 1.10.0**
-
-- Die Forerunner 265 wird unterstützt
-- Ein Widget für die 735XT, und eine Infoseite mit Code zum Installieren
-- Jeder Schirm wird aus dem Display berechnet, in dem er steht, statt aus
-  festen Pixeln
-
 ---
 
-# Widget — 1.2.0
+# Widget — 1.2.0 (im Store steht 1.0.2)
 
-Nur Forerunner 735XT. Verlangt keine Berechtigungen.
+Nur Forerunner 735XT. Verlangt keine Berechtigungen. **Das ist der Eintrag, der
+ein Update braucht:** im Store liegt noch der Launcher, der nur die App
+öffnete. Seitdem ist das Widget eine eigene Stoppuhr geworden.
 
 ## English
 
