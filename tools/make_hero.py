@@ -85,7 +85,8 @@ def screen(path):
     return big
 
 
-def hero(shot_path, eyebrow, headline, tail, footer, out):
+def hero(shot_path, name, what, claim, out):
+    """Three lines: what it is called, what it is, what it is like."""
     canvas = Image.new("RGB", (W, H), BLACK)
     draw = ImageDraw.Draw(canvas)
 
@@ -94,20 +95,21 @@ def hero(shot_path, eyebrow, headline, tail, footer, out):
     canvas.paste(art, (art_x, (H - art.height) // 2))
 
     column = art_x - TEXT_LEFT - MARGIN
-    f_eyebrow = fitted(draw, eyebrow, 40, column, bold=True)
-    f_head = fitted(draw, headline, 86, column, bold=True)
-    f_tail = fitted(draw, tail, 86, column, bold=True)
-    f_foot = fitted(draw, footer, 36, column)
+    f_name = fitted(draw, name, 112, column, bold=True)
+    f_what = fitted(draw, what, 50, column)
+    f_claim = fitted(draw, claim, 50, column, bold=True)
 
-    head_h = draw.textbbox((0, 0), headline, font=f_head)[3]
-    tail_h = draw.textbbox((0, 0), tail, font=f_tail)[3]
-    block = head_h + tail_h + 24
+    name_h = draw.textbbox((0, 0), name, font=f_name)[3]
+    what_h = draw.textbbox((0, 0), what, font=f_what)[3]
+    claim_h = draw.textbbox((0, 0), claim, font=f_claim)[3]
+    block = name_h + what_h + claim_h + 76
     y = (H - block) // 2
 
-    draw.text((TEXT_LEFT, y - 78), eyebrow, font=f_eyebrow, fill=AMBER)
-    draw.text((TEXT_LEFT, y), headline, font=f_head, fill=WHITE)
-    draw.text((TEXT_LEFT, y + head_h + 24), tail, font=f_tail, fill=LT_GRAY)
-    draw.text((TEXT_LEFT, y + block + 56), footer, font=f_foot, fill=DK_GRAY)
+    draw.text((TEXT_LEFT, y), name, font=f_name, fill=WHITE)
+    y += name_h + 40
+    draw.text((TEXT_LEFT, y), what, font=f_what, fill=LT_GRAY)
+    y += what_h + 36
+    draw.text((TEXT_LEFT, y), claim, font=f_claim, fill=AMBER)
 
     path = os.path.join(ROOT, out)
     canvas.save(path)
@@ -116,12 +118,10 @@ def hero(shot_path, eyebrow, headline, tail, footer, out):
 
 
 if __name__ == "__main__":
-    hero("docs/screen-widget.png",
-         "CHRONO WIDGET", "Two presses", "from the watch face.",
-         "Forerunner 735XT   ·   asks for no permissions",
-         "docs/hero-widget.png")
-
     hero("docs/screen-chrono.png",
-         "CHRONO", "Three timers,", "one button.",
-         "Stopwatch   ·   Countdown   ·   Intervals",
+         "chrono", "stopwatch, interval, countdown", "simple",
          "docs/hero-app.png")
+
+    hero("docs/screen-widget.png",
+         "chrono widget", "the stopwatch, in the widget loop", "two presses",
+         "docs/hero-widget.png")
