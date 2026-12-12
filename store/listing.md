@@ -52,7 +52,9 @@ when you press start.
 For the Forerunner 735XT and 265. Every alert is vibration.
 
 On the 735XT there is also a widget, so the stopwatch is two presses from the
-watch face instead of five. The app's info page carries a code to install it.
+watch face instead of five. The app's info page carries a code to install it,
+or get it here:
+https://apps.garmin.com/apps/8d634525-28cf-4b96-8a6b-0e88274a17a9
 
 ---
 
@@ -93,9 +95,10 @@ registrieren. Sie läuft, wenn du Start drückst.
 
 Für die Forerunner 735XT und 265. Alle Signale sind Vibration.
 
-Auf der 735XT gibt es zusätzlich ein Widget, damit die Stoppuhr zwei Tastendrücke
-vom Zifferblatt entfernt ist statt fünf. Die Infoseite der App zeigt einen Code
-zum Installieren.
+Auf der 735XT gibt es zusätzlich ein Widget, damit die Stoppuhr zwei
+Tastendrücke vom Zifferblatt entfernt ist statt fünf. Die Infoseite der App
+zeigt einen Code zum Installieren, oder hier entlang:
+https://apps.garmin.com/apps/8d634525-28cf-4b96-8a6b-0e88274a17a9
 
 ---
 
@@ -115,6 +118,9 @@ The stopwatch, two presses from the watch face.
 
 **Description**
 
+Companion widget for the Chrono app:
+https://apps.garmin.com/apps/497be98e-42f6-4bc6-a0c2-0a9a9c76f0ed
+
 The fastest stopwatch on this watch is the one you don't have to go looking
 for.
 
@@ -132,8 +138,8 @@ go out of date.
 The widget keeps time even while it isn't on screen. Garmin closes a widget
 after a minute, and your run survives that — come back and it's still counting.
 
-Needs the Chrono app for the handover, but runs on its own without it. If the
-app isn't installed, the widget shows a code that takes you to it.
+The handover needs the Chrono app, but the stopwatch runs on its own without
+it. If the app isn't installed, the widget shows a code that takes you to it.
 
 Asks for no permissions at all.
 
@@ -153,6 +159,9 @@ Die Stoppuhr, zwei Tastendrücke vom Zifferblatt.
 
 **Beschreibung**
 
+Begleit-Widget zur Chrono-App:
+https://apps.garmin.com/apps/497be98e-42f6-4bc6-a0c2-0a9a9c76f0ed
+
 Die schnellste Stoppuhr auf dieser Uhr ist die, die man nicht suchen muss.
 
 Chrono Widget liegt in der Widget-Schleife. Hinblättern, Start drücken. Das
@@ -170,8 +179,8 @@ Das Widget zählt weiter, auch wenn es nicht auf dem Schirm ist. Garmin schließ
 ein Widget nach einer Minute, und deine Messung übersteht das — komm zurück,
 und sie läuft noch.
 
-Für die Übergabe braucht es die Chrono-App, läuft aber auch ohne sie für sich.
-Fehlt die App, zeigt das Widget einen Code, der zu ihr führt.
+Die Übergabe braucht die Chrono-App, die Stoppuhr läuft aber auch ohne sie für
+sich. Fehlt die App, zeigt das Widget einen Code, der zu ihr führt.
 
 Verlangt überhaupt keine Berechtigungen.
 
