@@ -10,6 +10,10 @@ In the Connect IQ store:
 (735XT only). The two install separately; a watch app and a widget cannot share
 a store entry.
 
+| Chrono | Timer | Interval | Settings |
+|---|---|---|---|
+| ![Chrono](docs/screen-chrono.png) | ![Timer](docs/screen-timer.png) | ![Interval](docs/screen-interval-work.png) | ![Settings](docs/screen-interval-settings.png) |
+
 ## Setup
 
 The build needs a developer key, which stays out of the repo:
