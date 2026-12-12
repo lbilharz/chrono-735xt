@@ -1,20 +1,47 @@
 # Chrono
 
-Stopwatch and interval timer for the Garmin Forerunner 735XT and 265.
-Connect IQ watch app, plus a stopwatch widget for the 735XT that hands its run
-to the app, built from the command line.
+Stopwatch and interval timer for the Garmin Forerunner 735XT and 265 - a
+Connect IQ watch app, plus a companion widget that hands its running clock
+over to the app.
 
-In the Connect IQ store:
+In the store:
 [**app**](https://apps.garmin.com/apps/497be98e-42f6-4bc6-a0c2-0a9a9c76f0ed) ·
 [**widget**](https://apps.garmin.com/apps/8d634525-28cf-4b96-8a6b-0e88274a17a9)
-(735XT only). The two install separately; a watch app and a widget cannot share
-a store entry.
+(735XT only). Two installs, because a watch app and a widget cannot share one
+store entry.
 
 | Chrono | Timer | Interval | Settings |
 |---|---|---|---|
 | ![Chrono](docs/screen-chrono.png) | ![Timer](docs/screen-timer.png) | ![Interval](docs/screen-interval-work.png) | ![Settings](docs/screen-interval-settings.png) |
 
-## Setup
+## Using it
+
+Four pages, cycled with UP. **Chrono** counts up with laps, **Timer** counts one
+duration down, **Interval** alternates work and rest for a number of rounds,
+**About** holds the version and a code for the widget.
+
+| Button | Chrono | Timer | Interval | About |
+|---|---|---|---|---|
+| START | start · pause · resume | ← | ← | - |
+| UP | → Timer | → Interval | → About | → Chrono |
+| DOWN | lap list | settings | settings | widget code |
+| BACK | lap · reset · exit | reset · exit | reset · exit | exit |
+
+In settings, UP/DOWN change the focused field and START moves to the next one;
+BACK saves and closes. Minutes step by 1, seconds by 5. Rounds count work
+phases, and the last has no rest after it - set 0 for endless. Two buzzes
+between rounds, three at the end; every alert is vibration, which is what this
+watch has.
+
+Each page keeps its own state, so paging only changes the view and a running
+timer still alerts from behind another page. Leaving the app stops everything:
+a watch app is killed on exit.
+
+The widget is the stopwatch alone, two presses from the watch face instead of
+five. START cycles start, stop, start over. Holding UP hands the running clock
+to the app, where you get laps and a pause you can resume.
+
+## Building it
 
 The build needs a developer key, which stays out of the repo:
 
@@ -25,68 +52,102 @@ openssl pkcs8 -topk8 -inform PEM -outform DER -nocrypt \
     -in ~/.Garmin/developer_key.pem -out ~/.Garmin/developer_key
 ```
 
-Override the path with `DEVELOPER_KEY` if you keep it elsewhere. The SDK comes
-from `current-sdk.cfg`, so switching versions in the SDK Manager is enough.
-
 ```bash
-./build.sh            # -> bin/chrono.prg
-./build.sh --widget   # -> bin/chrono-widget.prg
-./run.sh              # build + simulator
-./install.sh          # sideload to a mounted watch
-./export.sh           # -> bin/chrono.iq for the store
-./export.sh --widget  # -> bin/chrono-widget.iq
+./build.sh  [--widget]   # -> bin/*.prg
+./run.sh    [--widget]   # build + simulator
+./export.sh [--widget]   # -> bin/*.iq for the store
+./install.sh             # sideload to a mounted watch
 ```
 
-`DEVICE` picks the target for the first three, e.g. `DEVICE=fr265 ./run.sh`.
-`export.sh` always builds every product in the manifest.
-
-WebStorm picks up the run configurations in `.run/` automatically. It has no
-Monkey C support; register `*.mc` under Settings > Editor > File Types for
-highlighting. The API reference ships offline with the SDK.
+`DEVICE=fr265 ./run.sh` picks the target; `export.sh` always builds every
+product in the manifest. `DEVELOPER_KEY` overrides the key path, and the SDK
+comes from `current-sdk.cfg`, so switching versions in the SDK Manager is
+enough. WebStorm picks up `.run/` by itself; register `*.mc` under Settings >
+Editor > File Types to get highlighting. `APP_VERSION` in `MainView.mc` is kept
+in step with the manifest by hand - the API cannot read it back.
 
 Without a data cable, `export.sh` is the way onto the watch: upload the `.iq`
-to <https://apps.garmin.com/developer/dashboard>, leave it unpublished, open the
-app's dashboard link on your phone, install from the Connect IQ app.
+to the [developer dashboard](https://apps.garmin.com/developer/dashboard),
+leave it unpublished, open the app's dashboard link on your phone, install from
+Connect IQ.
 
-## Controls
+```
+entry-app/
+  ChronoApp.mc      entry, accepts a handed-over run
+  ChronoModel.mc    mode, elapsed, laps, duration, rounds, alerts
+  MainView.mc       main screen + 100 ms ticker
+  AppMainView.mc    fills in the detail hook MainView leaves empty
+  MainDelegate.mc   button mapping
+  SettingsView.mc   AdjustView.mc   LapsView.mc   QrView.mc
+entry-widget/
+  ChronoWidget.mc   entry, hand-over bookkeeping
+  WidgetRun.mc      the stopwatch: running, started at, accumulated
+  WidgetView.mc     its own screen, two-line title, 100 ms ticker
+  WidgetDelegate.mc START runs it, held UP hands it over
+source/
+  TimeFormat.mc     Layout.mc   Icons.mc   Handover.mc
+tools/
+  make_icon.py      make_qr.sh
+```
 
-Four pages, cycled with UP: **Chrono** counts up with laps, **Timer** counts
-one duration down, **Interval** alternates work and rest for a number of
-rounds, and **About** carries the version and a code for the widget.
+## How the two fit together
 
-| Button | Chrono | Timer | Interval | About |
-|---|---|---|---|---|
-| START | start / pause / resume | ← | ← | - |
-| UP | → Timer | → Interval | → About | → Chrono |
-| DOWN | lap list | settings | settings | widget code |
-| BACK | lap · reset · exit | reset · exit | reset · exit | exit |
+A manifest holds exactly one `<iq:application>` - the compiler rejects a second
+- so the widget is its own target with `manifest-widget.xml`, `widget.jungle`
+and its own store entry. `source/` holds only what both sides need; everything
+else belongs to one of them.
 
-The widget is the stopwatch alone, two presses from the watch face. It writes
-CHRONO / WIDGET above the clock so the two cannot be mistaken for each other,
-and it shows neither heart rate nor battery - the app has those. START cycles
-start, stop, start over; a pause you can resume needs a second button, and that
-is what the app is for. Holding UP hands the running clock to the app and
-follows it there.
+Sharing more than that was the mistake worth writing down. The widget first
+inherited `MainView` and `ChronoModel` and so carried the entire app - four
+modes, laps, settings, the alert machinery, a `Sensor.getInfo()` every 100 ms -
+to run a stopwatch. On the watch that showed as three seconds between the
+button and the screen.
 
-| Button | Widget |
-|---|---|
-| START | start · stop · start over |
-| UP held | → app, carrying the run |
-| UP · DOWN · BACK | the carousel's, never ours |
+| | `.prg` | `.iq` |
+|---|---|---|
+| inheriting from the app | 139,308 | 67,843 |
+| one storage key, deferred | 129,260 | 56,355 |
+| own view and own state | 111,836 | 37,562 |
 
-In settings, UP/DOWN change the focused field and START moves to the next one,
-minutes and seconds separately. BACK saves and closes. Minutes step by 1,
-seconds by 5, rounds by 1.
+An empty CIQ widget already measures around 93 kB of `.prg`, so what is left is
+the runtime, not the code.
 
-Rounds count work phases, and the last one has no rest after it. Set rounds to
-0 for endless. Two buzzes on a phase change, three at the end.
+**Two inputs, measured rather than assumed.** A widget gets START and held UP.
+UP, DOWN and BACK belong to the carousel; returning `true` from `onBack` does
+not keep the widget alive, and `onKey`/`onKeyPressed` never fire at all.
 
-Every page keeps its own state, so paging only changes the view. A running timer
-keeps counting, and still alerts, while another page is showing. Leaving the app
-stops everything: a watch app is killed on exit, and CIQ 2.4 background services
-only wake every five minutes, which is useless for an alarm.
+**It is torn down after a minute.** The run goes to storage and is rebuilt on
+the next launch - one key rather than four, written 1.2 s after the last change
+so a burst of presses costs one write, skipped when nothing is dirty, flushed
+on teardown. This sits on the button path, and flash is slow.
+`System.getTimer()` counts from boot rather than from app start, so the rebuild
+is exact: 37303 ms stored, 37303 ms restored across a kill.
 
-## Notes on the devices
+**The hand-over runs one way.** Holding UP calls `System.exitTo()` with the run
+in the intent's dictionary, where it arrives in the app's `onStart(state)`; the
+same boot-based clock makes it seamless. `Application.Storage` is per app, so
+there is no channel back - the widget gives its run away rather than keep a
+copy that would go stale. Whether the user confirmed the jump is not
+observable, so a hand-over is recognised by an `onStop()` within
+`HANDOVER_WINDOW_MS` of the call. A heuristic, and it errs towards keeping the
+run.
+
+**Each points at the other.** If the app is missing, `exitTo` throws - there is
+no `System.isAppInstalled` on this device - and the widget shows a QR code to
+the store rather than a dead end. The app returns the favour on About > DOWN.
+Both codes are drawn at build time by `tools/make_qr.sh`, and each variant
+ships only the other's, through `app-res/` and `widget-res/` in the two
+jungles. The bitmap costs 7264 bytes and is loaded only while its page is open.
+
+A widget may not record an activity: for type `widget` the manifest validator
+rejects `Fit`, `FitContributor`, `ActivityControl`, `PersistedLocations` and
+`Notifications`. It may still write storage, properties, vibration, backlight,
+web requests and background events - and it may *read* the activity world with
+no permission at all, including `Activity.Info.timerState` (off 0, paused 2,
+on 3), which is how a widget can tell that a real activity is recording. This
+one ends up asking for nothing.
+
+## What the 735XT taught us
 
 | | 735XT | 265 |
 |---|---|---|
@@ -96,178 +157,39 @@ only wake every five minutes, which is useless for an alarm.
 | App memory | 131,072 | 786,432 |
 | Buttons | enter, up, down, menu, esc | the same five, plus touch |
 
-The 735XT is the tight one, so it sets the rules. Things that cost time to
-find out there:
+The 735XT is the tight one, so it sets the rules:
 
-- No key events. `onKeyPressed`/`onKeyReleased` fire in the simulator but not on
-  the watch, so hold-to-accelerate cannot work. Step sizes are per field instead.
-- No tones. The API has no `TONE_*` symbols here; alerts are vibration only.
-- No icon font, and no way to draw the system status bar. The hint arrows and
-  the play/pause/back glyphs are drawn with `fillPolygon`.
-- Heart rate needs the `Sensor` permission. `Activity.getActivityInfo()` needs
-  none but returns null outside an activity. The simulator returns null for both
-  until you feed it data under Simulation > Sensors.
-- The screen is a circle clipped top and bottom, so the corners lie: at the
+- **No key events.** `onKeyPressed`/`onKeyReleased` fire in the simulator but
+  not on the watch, so hold-to-accelerate cannot work. Step sizes are per field
+  instead.
+- **No tones.** The API has no `TONE_*` symbols here.
+- **No icon font**, and no way to draw the system status bar. The arrows and
+  the play/pause glyphs are `fillPolygon`.
+- **The corners lie.** The screen is a circle clipped top and bottom: at the
   header line only x 30..185 of the 215 is actually visible.
-- `Application.Storage` writes to flash, and it is slow enough to be felt. One
-  write per keypress floods the input queue, so settings are saved on close;
-  the widget's run went to four keys per press at first, which put three
-  seconds between the button and the screen. It is one key now, and deferred.
-  The simulator does not reproduce any of this - flash latency only exists on
-  the watch.
-- `FONT_NUMBER_MILD` (29 px) is smaller than `FONT_LARGE` (32 px).
-- Intent arguments must be a `Dictionary`. Passing `null` raises "Expected
-  Dictionary" here, though the documentation calls null allowed - and a blanket
-  `catch` will happily report that as "app not installed".
-
-Timing runs against `System.getTimer()` and never sums ticks, so the display
-cannot drift. Between interval rounds the overshoot carries into the next one.
-
-## Layout
-
-```
-entry-app/
-  ChronoApp.mc      watch-app entry, accepts a handed-over run
-  ChronoModel.mc    state: mode, elapsed, laps, duration, rounds, alerts
-  MainView.mc       main screen + 100 ms ticker
-  AppMainView.mc    fills in the detail hook MainView leaves empty
-  MainDelegate.mc   button mapping
-  SettingsView.mc   duration and rounds
-  AdjustView.mc     shared value-editing base + delegate
-  LapsView.mc       lap list
-  QrView.mc         the widget's store code
-entry-widget/
-  ChronoWidget.mc   widget entry, hand-over bookkeeping
-  WidgetRun.mc      the stopwatch: running, started at, accumulated
-  WidgetView.mc     its own screen, two-line title, 100 ms ticker
-  WidgetDelegate.mc START runs it, held UP hands it over
-source/
-  TimeFormat.mc     time formatting, font fitting
-  Layout.mc         screen geometry
-  Icons.mc          the drawn glyphs
-  Handover.mc       the keys the two ends agree on
-tools/
-  make_icon.py      launcher icon at any size
-  make_qr.sh        both store codes
-```
+- **Flash writes are felt**, and the simulator does not reproduce the latency.
+- **`FONT_NUMBER_MILD` (29 px) is smaller than `FONT_LARGE` (32 px).**
+- **Intent arguments must be a `Dictionary`.** `null` raises "Expected
+  Dictionary" though the documentation calls it allowed - and a blanket `catch`
+  will report that as "app not installed".
+- **Heart rate needs `Sensor`.** `Activity.getActivityInfo()` needs none but
+  returns null outside an activity; the simulator returns null for both until
+  you feed it data under Simulation > Sensors.
 
 Nothing is positioned in fixed pixels. Each view stacks its rows from the
-screen size and the heights of the fonts it actually uses, and asks `Layout`
-how much of a row is on screen. Round and semi-round displays are the same
-circle - diameter = width, centre in the middle of the image - so one chord
-formula covers both, and a rectangle has no inset. Where the circle leaves a
-row too narrow, `Layout.fitRow` slides it towards the middle; on the 735XT,
-which is cut off top and bottom before that point, nothing moves.
+screen size and the fonts it uses, and asks `Layout` how much of a row the
+circle leaves; round and semi-round displays are the same circle, so one chord
+formula covers both. Timing runs against `System.getTimer()` and never sums
+ticks, so the display cannot drift.
 
-## The widget
+Adding a device is one line in `manifest.xml` plus a launcher icon under
+`resources-<device>/drawables/` (`tools/make_icon.py` draws any size) - but the
+device must be installed in the SDK Manager or the build refuses, loudly. The
+265 needed nothing beyond that: same five buttons, touch ignored, and burn-in
+protection applies to watch faces, not to apps. Tones and key events do exist
+on newer devices and could come back for them behind a `has` check.
 
-A manifest holds exactly one `<iq:application>` - the compiler rejects a second
-- so the widget is a separate target with its own `manifest-widget.xml` and
-`widget.jungle`, and its own store entry. The upload page reads the type out of
-the `.iq`; there is nothing to choose there.
-
-The two targets share very little. `source/` holds four small modules - time
-formatting, geometry, glyphs, and the hand-over keys - and everything else
-belongs to one side or the other. The widget began by inheriting `MainView` and
-`ChronoModel`, which bought it the entire app for a stopwatch: four modes, laps,
-settings, the alert machinery, a `Sensor.getInfo()` every 100 ms. `WidgetRun` is
-eighty lines instead and `WidgetView` draws its own screen. That cut the `.iq`
-nearly in half and took the `Sensor` permission with the heart rate, so the
-widget's store entry now asks for nothing at all.
-
-| | `.prg` | `.iq` |
-|---|---|---|
-| inheriting from the app | 139,308 | 67,843 |
-| after the write fixes | 129,260 | 56,355 |
-| standalone | 111,836 | 37,562 |
-
-What is left is the runtime. An empty CIQ widget already measures around 93 kB
-of `.prg`, so a few tenths of a second before the first frame are not ours to
-remove. The carousel's own widgets are not CIQ apps and start no virtual
-machine; they will always come into view faster.
-
-A widget's main view gets two inputs, measured on the device rather than
-assumed: START, and UP held. UP, DOWN and BACK belong to the carousel, and
-returning `true` from `onBack` does not keep the widget alive. `onKey` and
-`onKeyPressed` never fire at all. So START runs the clock, and the hold is the
-way out - spending START on anything else would defeat the point of a widget.
-
-A widget is torn down after a minute without input, which is why the run goes
-to storage and is rebuilt on the next launch. How it is written matters more
-than it sounds, because this sits on the button path: one key rather than four,
-written 1.2 s after the last change so a burst of presses costs one write, and
-skipped when a dirty flag says nothing changed - which is what makes paging
-away free. A hand-over or a teardown flushes whatever is still pending.
-`System.getTimer()` counts from boot rather than from app start, so this is
-exact: 37303 ms stored, 37303 ms restored across a kill. A countdown cannot be
-carried the same way - while the widget is dead nothing vibrates, so its alarm
-would simply not happen - which is why the widget is the stopwatch alone.
-
-Holding UP calls `System.exitTo()` with the run in the intent's dictionary,
-where it arrives in the app's `onStart(state)`. The same boot-based clock makes
-the hand-over seamless. `Application.Storage` is per app, so this is the only
-channel there is, and it runs one way: the app can never tell the widget
-anything back. The widget therefore gives its run away rather than keep a copy
-that would go stale.
-
-Whether the user confirmed the jump is not observable - on "yes" the widget is
-torn down, on "no" it just keeps running - so a hand-over is recognised by an
-`onStop()` within `HANDOVER_WINDOW_MS` of the call. That is a heuristic. It
-errs towards keeping the run, because a lost measurement annoys more than a
-stale number.
-
-If the app is not installed, `exitTo` throws - `System.isAppInstalled` does not
-exist on this device, so it can only be caught, not asked - and the widget
-shows a QR code to the store page instead of a dead end. The URL is fixed, so
-`tools/make_qr.sh` draws the code at build time; there is no QR encoder on the
-watch and none is needed. 33x33 modules at three pixels each, which is the
-smallest that still scans off this screen.
-
-The app points back the same way: About > DOWN shows a code for the widget's
-store page. Each variant only carries its own code, through `app-res/` and
-`widget-res/` in the two jungles, and `MainView` reaches it through an
-`onOpenDetail()` hook that `AppMainView` fills in. The bitmap costs 7264 bytes
-and is loaded only while its page is open - measured at 37696 of 126792 bytes
-with the whole stack live.
-
-About is a fourth entry in the mode cycle with a run state that stays idle
-forever. That sounds wasteful and saves every special case: `poll()` only ever
-touches the timer and the interval, `anyRunning()` finds nothing there, and
-`targetMs()` returns zero. Only START and DOWN needed a guard.
-
-`APP_VERSION` in `MainView.mc` is kept in step with the manifest by hand; the
-API cannot read it back.
-
-### What a widget may not do
-
-The manifest validator is the authority, and it rejects five permissions for
-app type `widget`: `Fit`, `FitContributor`, `ActivityControl`,
-`PersistedLocations` and `Notifications`. So a widget cannot record an
-activity - `ActivityRecording` needs `Fit` - nor write anything else into the
-fitness record. It may still write plenty: storage, properties, vibration and
-backlight, web requests, background events. And it may *read* the activity
-world without any permission at all, including `Activity.Info.timerState`
-(off 0, paused 2, on 3), which is how a widget can tell that a real activity
-is recording.
-
-## Other devices
-
-Adding a product to `manifest.xml` is one line, but the device has to be
-installed in the SDK Manager first or the build refuses it - loudly, which is
-what you want. Each launcher icon size needs its own
-`resources-<device>/drawables/`; `tools/make_icon.py` draws one at any size.
-
-The 265 needed no code of its own beyond that. Its five buttons are the
-735XT's, so the controls carry over, and the app ignores touch. AMOLED changes
-nothing here either: burn-in protection applies to watch faces, not to apps.
-
-Two things are still 735XT-only by choice, not by accident. Newer devices do
-have `TONE_*`, and they do deliver key events, so an audible alert and
-hold-to-repeat could come back for them alone behind a `has` check.
-
-## Ideas
-
-- Several stored durations instead of one. Held off so far: without text input
-  the presets stay nameless numbers.
+Still open: several stored durations instead of one. Without text input the
+presets would stay nameless numbers.
 
 MIT
