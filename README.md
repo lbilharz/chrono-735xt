@@ -10,9 +10,9 @@ In the store:
 (735XT only). Two installs, because a watch app and a widget cannot share one
 store entry.
 
-| Chrono | Timer | Interval | Settings |
-|---|---|---|---|
-| ![Chrono](docs/screen-chrono.png) | ![Timer](docs/screen-timer.png) | ![Interval](docs/screen-interval-work.png) | ![Settings](docs/screen-interval-settings.png) |
+| Chrono | Timer | Interval | Settings | Widget |
+|---|---|---|---|---|
+| ![Chrono](docs/screen-chrono.png) | ![Timer](docs/screen-timer.png) | ![Interval](docs/screen-interval-work.png) | ![Settings](docs/screen-interval-settings.png) | ![Widget](docs/screen-widget.png) |
 
 ## Using it
 
