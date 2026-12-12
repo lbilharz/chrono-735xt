@@ -25,24 +25,13 @@ const MAX_DURATION_MS = 3600000;       // 60:00
 const MAX_LAPS = 30;                   // bounded: 128 KB runtime limit
 const ROUNDS_ENDLESS = 0;
 const MAX_ROUNDS = 50;
+const DEFAULT_ROUNDS = 8;
 
 const STORAGE_KEY_TIMER = "countdownMs";
 const STORAGE_KEY_WORK = "workMs";
 const STORAGE_KEY_REST = "restMs";
 const STORAGE_KEY_ROUNDS = "countdownRounds";
 
-// The widget is killed after a minute of no input, so its run is written down
-// and rebuilt on the next launch. getTimer() counts from boot, not from app
-// start, which is what makes that exact.
-const STORAGE_KEY_RUN_ON = "runOn";
-const STORAGE_KEY_RUN_ACC = "runAcc";
-const STORAGE_KEY_RUN_AT = "runAt";
-const STORAGE_KEY_RUN_LAPS = "runLaps";
-
-// Keys of the dictionary handed to the app by System.exitTo().
-const HANDOVER_AT = "at";
-const HANDOVER_ACC = "acc";
-const HANDOVER_ON = "on";
 
 // One of these per mode, so paging between them keeps all three alive.
 class RunState {
@@ -134,9 +123,19 @@ class ChronoModel {
 
     hidden var mStates as Lang.Array;
 
-    function initialize() {
+    // withSettings is false for the widget: it only ever shows the stopwatch,
+    // and every stored value costs a flash read on a launch the carousel is
+    // waiting for.
+    function initialize(withSettings) {
         mode = MODE_STOPWATCH;
         mStates = [new RunState(), new RunState(), new RunState(), new RunState()];
+        if (!withSettings) {
+            timerMs = DEFAULT_TIMER_MS;
+            workMs = DEFAULT_WORK_MS;
+            restMs = DEFAULT_REST_MS;
+            rounds = DEFAULT_ROUNDS;
+            return;
+        }
         timerMs = loadDuration(STORAGE_KEY_TIMER, DEFAULT_TIMER_MS);
         workMs = loadDuration(STORAGE_KEY_WORK, DEFAULT_WORK_MS);
         restMs = loadDuration(STORAGE_KEY_REST, DEFAULT_REST_MS);
@@ -385,29 +384,25 @@ class ChronoModel {
 
     // Only the stopwatch. A countdown cannot be carried this way: while the
     // widget is dead nothing vibrates, so its alarm would not happen at all.
+    // Laps are left out: the widget cannot take one, because BACK belongs to
+    // the carousel there, and the app never calls this.
     function saveRun() {
         var run = mStates[MODE_STOPWATCH] as RunState;
-        save(STORAGE_KEY_RUN_ON, run.running);
-        save(STORAGE_KEY_RUN_ACC, run.rawAccumulated());
-        save(STORAGE_KEY_RUN_AT, run.rawStartedAt());
-        save(STORAGE_KEY_RUN_LAPS, run.laps);
+        save(STORAGE_KEY_RUN, [
+            run.running, run.rawAccumulated(), run.rawStartedAt()
+        ]);
     }
 
     function restoreRun() {
         if (!(Application has :Storage)) {
             return;
         }
-        var accumulated = Application.Storage.getValue(STORAGE_KEY_RUN_ACC);
-        if (accumulated == null) {
+        var stored = Application.Storage.getValue(STORAGE_KEY_RUN) as Lang.Array;
+        if (stored == null || stored.size() < 3) {
             return;
         }
-        var run = mStates[MODE_STOPWATCH] as RunState;
-        var laps = Application.Storage.getValue(STORAGE_KEY_RUN_LAPS);
-        if (laps != null) {
-            run.laps = laps;
-        }
-        adopt(run, accumulated, Application.Storage.getValue(STORAGE_KEY_RUN_AT),
-            Application.Storage.getValue(STORAGE_KEY_RUN_ON));
+        adopt(mStates[MODE_STOPWATCH] as RunState,
+            stored[1], stored[2], stored[0]);
     }
 
     // What the widget hands over, as a dictionary for System.exitTo().
@@ -468,7 +463,7 @@ class ChronoModel {
         if (stored != null && stored >= ROUNDS_ENDLESS && stored <= MAX_ROUNDS) {
             return stored;
         }
-        return 8;
+        return DEFAULT_ROUNDS;
     }
 
     hidden function readValue(key) {

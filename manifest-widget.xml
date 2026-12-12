@@ -7,13 +7,11 @@
         minApiLevel="2.4.0"
         name="@Strings.AppName"
         type="widget"
-        version="1.1.0">
+        version="1.2.0">
         <iq:products>
             <iq:product id="fr735xt"/>
         </iq:products>
-        <iq:permissions>
-            <iq:uses-permission id="Sensor"/>
-        </iq:permissions>
+        <iq:permissions/>
         <iq:languages>
             <iq:language>deu</iq:language>
             <iq:language>eng</iq:language>

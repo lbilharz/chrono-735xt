@@ -20,7 +20,7 @@ class WidgetDelegate extends WatchUi.BehaviorDelegate {
     }
 
     function onSelect() {
-        mView.onStartStop();
+        mView.onPress();
         return true;
     }
 

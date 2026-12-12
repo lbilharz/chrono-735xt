@@ -4,6 +4,12 @@ Stopwatch and interval timer for the Garmin Forerunner 735XT and 265.
 Connect IQ watch app, plus a stopwatch widget for the 735XT that hands its run
 to the app, built from the command line.
 
+In the Connect IQ store:
+[**app**](https://apps.garmin.com/apps/497be98e-42f6-4bc6-a0c2-0a9a9c76f0ed) ·
+[**widget**](https://apps.garmin.com/apps/8d634525-28cf-4b96-8a6b-0e88274a17a9)
+(735XT only). The two install separately; a watch app and a widget cannot share
+a store entry.
+
 ## Setup
 
 The build needs a developer key, which stays out of the repo:
@@ -51,10 +57,12 @@ rounds, and **About** carries the version and a code for the widget.
 | DOWN | lap list | settings | settings | widget code |
 | BACK | lap · reset · exit | reset · exit | reset · exit | exit |
 
-The widget is the stopwatch alone, two presses from the watch face. START
-cycles start, stop, start over - a pause you can resume needs a second button,
-and that is what the app is for. Holding UP hands the running clock to the app
-and follows it there.
+The widget is the stopwatch alone, two presses from the watch face. It writes
+CHRONO / WIDGET above the clock so the two cannot be mistaken for each other,
+and it shows neither heart rate nor battery - the app has those. START cycles
+start, stop, start over; a pause you can resume needs a second button, and that
+is what the app is for. Holding UP hands the running clock to the app and
+follows it there.
 
 | Button | Widget |
 |---|---|
@@ -97,8 +105,12 @@ find out there:
   until you feed it data under Simulation > Sensors.
 - The screen is a circle clipped top and bottom, so the corners lie: at the
   header line only x 30..185 of the 215 is actually visible.
-- `Application.Storage` writes to flash. One write per keypress floods the input
-  queue, so settings are saved on close.
+- `Application.Storage` writes to flash, and it is slow enough to be felt. One
+  write per keypress floods the input queue, so settings are saved on close;
+  the widget's run went to four keys per press at first, which put three
+  seconds between the button and the screen. It is one key now, and deferred.
+  The simulator does not reproduce any of this - flash latency only exists on
+  the watch.
 - `FONT_NUMBER_MILD` (29 px) is smaller than `FONT_LARGE` (32 px).
 - Intent arguments must be a `Dictionary`. Passing `null` raises "Expected
   Dictionary" here, though the documentation calls null allowed - and a blanket
@@ -112,21 +124,24 @@ cannot drift. Between interval rounds the overshoot carries into the next one.
 ```
 entry-app/
   ChronoApp.mc      watch-app entry, accepts a handed-over run
-  AppMainView.mc    main view plus the About detail
-  QrView.mc         the widget's store code
-entry-widget/
-  ChronoWidget.mc   widget entry, hand-over bookkeeping
-  WidgetBaseView.mc the stopwatch, with two hints and the store QR
-  WidgetDelegate.mc START runs it, held UP hands it over
-source/
   ChronoModel.mc    state: mode, elapsed, laps, duration, rounds, alerts
   MainView.mc       main screen + 100 ms ticker
+  AppMainView.mc    fills in the detail hook MainView leaves empty
   MainDelegate.mc   button mapping
   SettingsView.mc   duration and rounds
   AdjustView.mc     shared value-editing base + delegate
   LapsView.mc       lap list
+  QrView.mc         the widget's store code
+entry-widget/
+  ChronoWidget.mc   widget entry, hand-over bookkeeping
+  WidgetRun.mc      the stopwatch: running, started at, accumulated
+  WidgetView.mc     its own screen, two-line title, 100 ms ticker
+  WidgetDelegate.mc START runs it, held UP hands it over
+source/
   TimeFormat.mc     time formatting, font fitting
   Layout.mc         screen geometry
+  Icons.mc          the drawn glyphs
+  Handover.mc       the keys the two ends agree on
 tools/
   make_icon.py      launcher icon at any size
   make_qr.sh        both store codes
@@ -145,17 +160,40 @@ which is cut off top and bottom before that point, nothing moves.
 A manifest holds exactly one `<iq:application>` - the compiler rejects a second
 - so the widget is a separate target with its own `manifest-widget.xml` and
 `widget.jungle`, and its own store entry. The upload page reads the type out of
-the `.iq`; there is nothing to choose there. Both targets share `source/`; only
-the entry point differs.
+the `.iq`; there is nothing to choose there.
 
-What a widget base view gets is two inputs, measured on the device rather than
+The two targets share very little. `source/` holds four small modules - time
+formatting, geometry, glyphs, and the hand-over keys - and everything else
+belongs to one side or the other. The widget began by inheriting `MainView` and
+`ChronoModel`, which bought it the entire app for a stopwatch: four modes, laps,
+settings, the alert machinery, a `Sensor.getInfo()` every 100 ms. `WidgetRun` is
+eighty lines instead and `WidgetView` draws its own screen. That cut the `.iq`
+nearly in half and took the `Sensor` permission with the heart rate, so the
+widget's store entry now asks for nothing at all.
+
+| | `.prg` | `.iq` |
+|---|---|---|
+| inheriting from the app | 139,308 | 67,843 |
+| after the write fixes | 129,260 | 56,355 |
+| standalone | 111,836 | 37,562 |
+
+What is left is the runtime. An empty CIQ widget already measures around 93 kB
+of `.prg`, so a few tenths of a second before the first frame are not ours to
+remove. The carousel's own widgets are not CIQ apps and start no virtual
+machine; they will always come into view faster.
+
+A widget's main view gets two inputs, measured on the device rather than
 assumed: START, and UP held. UP, DOWN and BACK belong to the carousel, and
 returning `true` from `onBack` does not keep the widget alive. `onKey` and
 `onKeyPressed` never fire at all. So START runs the clock, and the hold is the
 way out - spending START on anything else would defeat the point of a widget.
 
-A widget is torn down after a minute without input, which is why the run is
-written to storage on every change and rebuilt on the next launch.
+A widget is torn down after a minute without input, which is why the run goes
+to storage and is rebuilt on the next launch. How it is written matters more
+than it sounds, because this sits on the button path: one key rather than four,
+written 1.2 s after the last change so a burst of presses costs one write, and
+skipped when a dirty flag says nothing changed - which is what makes paging
+away free. A hand-over or a teardown flushes whatever is still pending.
 `System.getTimer()` counts from boot rather than from app start, so this is
 exact: 37303 ms stored, 37303 ms restored across a kill. A countdown cannot be
 carried the same way - while the widget is dead nothing vibrates, so its alarm
@@ -184,9 +222,9 @@ smallest that still scans off this screen.
 The app points back the same way: About > DOWN shows a code for the widget's
 store page. Each variant only carries its own code, through `app-res/` and
 `widget-res/` in the two jungles, and `MainView` reaches it through an
-`openAbout()` hook that only the app fills in. The bitmap costs 7264 bytes and
-is loaded only while its page is open - measured at 37696 of 126792 bytes with
-the whole stack live.
+`onOpenDetail()` hook that `AppMainView` fills in. The bitmap costs 7264 bytes
+and is loaded only while its page is open - measured at 37696 of 126792 bytes
+with the whole stack live.
 
 About is a fourth entry in the mode cycle with a run state that stays idle
 forever. That sounds wasteful and saves every special case: `poll()` only ever

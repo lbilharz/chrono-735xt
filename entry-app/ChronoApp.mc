@@ -7,7 +7,7 @@ class ChronoApp extends Application.AppBase {
 
     function initialize() {
         AppBase.initialize();
-        mModel = new ChronoModel();
+        mModel = new ChronoModel(true);
     }
 
     // state carries a running stopwatch when the widget handed one over.

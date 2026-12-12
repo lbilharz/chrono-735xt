@@ -18,17 +18,6 @@ const ROW_MIN_WIDTH = 66;
 const HEADER_FONT = Graphics.FONT_XTINY;
 const HINT_FONT = Graphics.FONT_XTINY;
 
-// Icons are drawn, not typed: the API has no icon font, and "^" and "v" from
-// the text font sit at different heights.
-enum {
-    ICON_NONE,
-    ICON_UP,
-    ICON_DOWN,
-    ICON_PLAY,
-    ICON_PAUSE,
-    ICON_BACK
-}
-
 class MainView extends WatchUi.View {
 
     hidden var mModel;
@@ -140,9 +129,9 @@ class MainView extends WatchUi.View {
         mStatusLeft = statusInset + Layout.pad(dc);
         mStatusRight = mW - statusInset - Layout.pad(dc);
 
-        mIconW = hintH / 2 + 2;
-        mIconH = hintH / 2;
-        mIconGap = hintH / 3;
+        mIconW = Icons.width(hintH);
+        mIconH = Icons.height(hintH);
+        mIconGap = Icons.gap(hintH);
         // Both hint lines use the lower, narrower edge, so neither shifts.
         mHintLeft = Layout.left(dc, mYHint2 + hintH / 3);
         mHintRight = Layout.right(dc, mYHint2 + hintH / 3);
@@ -181,27 +170,9 @@ class MainView extends WatchUi.View {
         }
     }
 
-    // DOWN: whatever fits the mode - laps here, settings there.
+    // DOWN: whatever fits the mode. Filled in by AppMainView, so this screen
+    // stays free of the pages it pushes.
     function onOpenDetail() {
-        if (mModel.mode == MODE_ABOUT) {
-            openAbout();
-            return;
-        }
-        if (mModel.mode == MODE_STOPWATCH) {
-            var view = new LapsView(mModel);
-            WatchUi.pushView(view, new LapsDelegate(view), WatchUi.SLIDE_UP);
-            return;
-        }
-        if (mModel.running()) {
-            return;   // no edits while running
-        }
-        var view = new SettingsView(mModel);
-        WatchUi.pushView(view, new AdjustDelegate(view), WatchUi.SLIDE_UP);
-    }
-
-    // What DOWN offers on the About page. Only the app fills this in; the
-    // widget never reaches that page, since the carousel keeps UP.
-    hidden function openAbout() {
     }
 
     // BACK: running -> lap, stopped -> reset, idle -> exit.
@@ -500,34 +471,7 @@ class MainView extends WatchUi.View {
             Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
     }
 
-    // One box for every icon, so the lines line up.
     hidden function drawIcon(dc, left, centerY, icon) {
-        var half = mIconH / 2;
-        var right = left + mIconW;
-        var middle = left + mIconW / 2;
-        var bar = (mIconW + 1) / 4;
-
-        if (icon == ICON_UP) {
-            dc.fillPolygon([
-                [left, centerY + half], [middle, centerY - half], [right, centerY + half]
-            ]);
-        } else if (icon == ICON_DOWN) {
-            dc.fillPolygon([
-                [left, centerY - half], [middle, centerY + half], [right, centerY - half]
-            ]);
-        } else if (icon == ICON_PLAY) {
-            dc.fillPolygon([
-                [left + 1, centerY - half], [right - 1, centerY], [left + 1, centerY + half]
-            ]);
-        } else if (icon == ICON_PAUSE) {
-            dc.fillRectangle(left + 1, centerY - half, bar, mIconH);
-            dc.fillRectangle(right - 1 - bar, centerY - half, bar, mIconH);
-        } else if (icon == ICON_BACK) {
-            // Left arrow: the button's curved hook is mush at this size.
-            dc.fillPolygon([
-                [left, centerY], [middle, centerY - half], [middle, centerY + half]
-            ]);
-            dc.fillRectangle(middle, centerY - bar / 2, mIconW - mIconW / 2, bar);
-        }
+        Icons.draw(dc, left, centerY, icon, mIconW, mIconH);
     }
 }
